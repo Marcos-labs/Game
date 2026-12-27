@@ -71,3 +71,12 @@ Godot 4.7. `export_presets.cfg` trae Android, Web y Windows (salida en `build/`)
 
 `tests/run_match.sh 4` juega una partida completa con 4 bots contra un servidor local.
 Para probar los controles táctiles en PC: `godot -- --touch`.
+
+## 6. Descargar el APK
+
+GitHub lo compila solo: repo → Actions → "APK Android" → última ejecución → Artifacts → `DAEMON-apk`
+(hay que haber iniciado sesión en GitHub; baja un zip con el APK dentro).
+
+Va firmado con una clave de pruebas nueva en cada compilación: para instalar una versión
+nueva hay que desinstalar antes la anterior. Para publicar en Google Play hace falta
+una clave propia y guardarla como secreto del repositorio.
