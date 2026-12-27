@@ -25,3 +25,4 @@ Thumbs.db
 
 build/
 __pycache__/
+server/.venv/

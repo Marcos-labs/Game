@@ -2,6 +2,8 @@
 
 ## 1. Servidor (en tu VPS, obligatorio para el multijugador)
 
+Instalación automática (Debian/Ubuntu): `./server/instalar.sh`. A mano:
+
 ```sh
 git clone -b movil-multijugador https://github.com/Marcos-labs/Game.git
 cd Game/server
