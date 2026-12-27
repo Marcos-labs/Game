@@ -5,7 +5,8 @@ extends Node3D
 
 const CELL := 2.5
 const W := 34
-const H := 28
+const H := 42
+const ROOF_H := 28       # everything south of this row is open sky
 const WALL_H := 3.2
 const CHUNK := 5
 
@@ -20,11 +21,13 @@ const ROOMS := {
 	"oficina": Rect2i(26, 1, 7, 6),
 	"banos": Rect2i(1, 23, 6, 4),
 	"taller": Rect2i(27, 23, 6, 4),
+	"patio": Rect2i(1, 29, 32, 12),
 }
 const CORRIDORS := [
 	Rect2i(16, 19, 2, 4), Rect2i(9, 15, 2, 2), Rect2i(23, 14, 2, 2), Rect2i(16, 8, 2, 4),
 	Rect2i(3, 7, 2, 3), Rect2i(29, 7, 2, 3), Rect2i(8, 3, 4, 2), Rect2i(22, 3, 4, 2),
 	Rect2i(3, 21, 2, 2), Rect2i(7, 24, 7, 2), Rect2i(29, 21, 2, 2), Rect2i(20, 24, 7, 2),
+	Rect2i(16, 27, 2, 2), Rect2i(3, 27, 2, 2), Rect2i(29, 27, 2, 2),
 ]
 # Shutters that close during a lockdown and split the group.
 const GATES := [
@@ -37,6 +40,28 @@ const PILLARS := [
 	Vector2i(27, 12), Vector2i(28, 12), Vector2i(30, 12), Vector2i(27, 15), Vector2i(28, 15),
 	Vector2i(30, 15), Vector2i(27, 18), Vector2i(28, 18), Vector2i(30, 18),
 	Vector2i(14, 14), Vector2i(19, 14), Vector2i(14, 16), Vector2i(19, 16),
+]
+# cover in the yard: [cell, model, scale, turn]
+const YARD := [
+	[Vector2i(7, 32), "car_sedan", 4.6, 0.3], [Vector2i(7, 33), "car_police", 4.6, 1.8],
+	[Vector2i(12, 36), "tree_dead_large", 1.3, 0.0], [Vector2i(14, 31), "box_stacked", 0.6, 0.4],
+	[Vector2i(22, 33), "car_stationwagon", 4.6, -0.9], [Vector2i(23, 33), "crates_stacked", 1.1, 0.0],
+	[Vector2i(27, 37), "tree_pine_orange_large", 0.9, 1.0], [Vector2i(4, 37), "tree_dead_medium", 1.2, 2.0],
+	[Vector2i(19, 37), "dumpster", 5.0, 0.2], [Vector2i(11, 31), "tree_dead_medium", 1.1, 4.0],
+	[Vector2i(27, 31), "box_stacked", 0.6, 1.2], [Vector2i(9, 38), "dumpster", 5.0, 1.7],
+	[Vector2i(29, 34), "tree_dead_large", 1.1, 3.0], [Vector2i(17, 33), "keg_decorated", 0.7, 0.0],
+]
+const CRATES := ["crates_stacked", "box_stacked", "box_large", "barrel_large"]
+# decoration against walls: [cell, model, scale, turn]
+const DECOR := [
+	[Vector2i(27, 1), "shelf_B_large_decorated", 1.0, 0.0], [Vector2i(29, 3), "table_medium_long", 0.9, 0.3],
+	[Vector2i(29, 4), "chair_A", 1.0, 2.8], [Vector2i(32, 5), "cabinet_medium_decorated", 1.0, -PI / 2],
+	[Vector2i(11, 18), "couch", 0.8, PI / 2], [Vector2i(22, 12), "lamp_standing", 1.0, 0.0],
+	[Vector2i(1, 1), "barrel_large", 0.8, 0.0], [Vector2i(2, 1), "barrel_small_stack", 0.8, 0.3],
+	[Vector2i(7, 6), "barrel_large", 0.8, 0.0], [Vector2i(31, 26), "table_long", 0.6, PI / 2],
+	[Vector2i(1, 26), "trash_A", 5.0, 0.0], [Vector2i(21, 1), "coffin", 0.7, 0.4],
+	[Vector2i(12, 7), "candle_triple", 1.2, 0.0], [Vector2i(14, 40), "lantern_standing", 1.4, 0.0],
+	[Vector2i(20, 40), "lantern_standing", 1.4, 0.0], [Vector2i(2, 40), "gravestone", 0.9, 3.0],
 ]
 
 var solid: Dictionary = {}
@@ -63,6 +88,8 @@ func _carve() -> void:
 				solid[Vector2i(x, y)] = false
 	for p in PILLARS:
 		solid[p] = true
+	for e in YARD:
+		solid[e[0]] = true
 
 func _setup_astar() -> void:
 	astar.region = Rect2i(0, 0, W, H)
@@ -91,9 +118,19 @@ func nearest_open(c: Vector2i) -> Vector2i:
 					return c + Vector2i(dx, dy)
 	return c
 
-func path(from: Vector3, to: Vector3) -> PackedVector3Array:
+func path(from: Vector3, to: Vector3, ignore_gates := false) -> PackedVector3Array:
 	var out := PackedVector3Array()
+	var reopen: Array[Vector2i] = []
+	if ignore_gates and gates_closed:
+		for r in GATES:
+			for x in range(r.position.x, r.end.x):
+				for y in range(r.position.y, r.end.y):
+					reopen.append(Vector2i(x, y))
+		for c in reopen:
+			astar.set_point_solid(c, false)
 	var cells := astar.get_id_path(nearest_open(pos_cell(from)), nearest_open(pos_cell(to)), true)
+	for c in reopen:
+		astar.set_point_solid(c, true)
 	for i in range(1, cells.size()):
 		out.append(cell_pos(cells[i]))
 	return out
@@ -160,31 +197,73 @@ func box(size: Vector3, pos: Vector3, mat: Material, collide := true, parent: No
 	(parent if parent else self).add_child(holder)
 	return holder
 
+static func surface(base: Color, tile: float, wet := 0.0, grime := 0.5) -> ShaderMaterial:
+	if not _noise:
+		var fn := FastNoiseLite.new()
+		fn.frequency = 0.02
+		fn.fractal_octaves = 4
+		_noise = ImageTexture.create_from_image(fn.get_seamless_image(128, 128))
+	var m := ShaderMaterial.new()
+	m.shader = load("res://coop/shaders/surface.gdshader")
+	m.set_shader_parameter("base", base)
+	m.set_shader_parameter("tile", tile)
+	m.set_shader_parameter("wet", wet)
+	m.set_shader_parameter("grime", grime)
+	m.set_shader_parameter("noise", _noise)
+	return m
+
+static var _noise: ImageTexture
+
+## A downloaded model (CC0, KayKit) that stops being drawn when far away.
+func prop(name_: String, pos: Vector3, scale_: float, turn: float) -> Node3D:
+	var path_ := "res://assets/kaykit/props/%s.gltf" % name_
+	if not ResourceLoader.exists(path_):
+		path_ += ".glb"
+	var n: Node3D = load(path_).instantiate()
+	n.scale = Vector3.ONE * scale_
+	n.position = pos
+	n.rotation.y = turn
+	add_child(n)
+	var meshes := n.find_children("*", "MeshInstance3D", true, false)
+	if n is MeshInstance3D:
+		meshes.append(n)
+	for mi in meshes:
+		mi.visibility_range_end = 40.0
+	return n
+
 func _build_geometry() -> void:
-	var wall_mat := noise_material(Color(0.36, 0.33, 0.29), 0.45, 0.5)
-	var shelf_mat := noise_material(Color(0.33, 0.22, 0.12), 0.5, 0.8)
-	var floor_mat := noise_material(Color(0.20, 0.19, 0.18), 0.4, 0.4)
-	var ceil_mat := noise_material(Color(0.11, 0.11, 0.12), 0.3, 0.4)
+	var wall_mat := surface(Color(0.42, 0.39, 0.34), 1.25, 0.0, 0.8)
+	var yard_wall := surface(Color(0.34, 0.2, 0.16), 0.5, 0.2, 0.7)
+	var floor_mat := surface(Color(0.24, 0.23, 0.22), 0.83, 0.35, 0.7)
+	var yard_mat := surface(Color(0.13, 0.15, 0.13), 2.5, 0.8, 1.0)
+	var ceil_mat := surface(Color(0.14, 0.14, 0.15), 2.5, 0.0, 0.6)
 	var wall_mesh := BoxMesh.new()
 	wall_mesh.size = Vector3(CELL, WALL_H, CELL)
 
 	var body := StaticBody3D.new()
 	add_child(body)
 	var walls: Dictionary = {}
+	var yard_cells := YARD.map(func(e): return e[0])
 	for c in solid:
 		if not solid[c] or not _touches_floor(c):
 			continue
-		var shelf: bool = c in PILLARS
-		var key := [c.x / CHUNK, c.y / CHUNK, shelf]
-		if not walls.has(key):
-			walls[key] = []
-		walls[key].append(cell_pos(c, WALL_H * 0.5))
 		var cs := CollisionShape3D.new()
 		var sh := BoxShape3D.new()
 		sh.size = wall_mesh.size
 		cs.shape = sh
 		cs.position = cell_pos(c, WALL_H * 0.5)
 		body.add_child(cs)
+		if c in PILLARS:
+			var k: int = absi(c.x * 7 + c.y * 3) % CRATES.size()
+			var fit: float = [1.1, 0.66, 1.5, 1.05][k]
+			prop(CRATES[k], cell_pos(c), fit, (c.x + c.y) % 4 * PI / 2)
+			continue
+		if c in yard_cells:
+			continue
+		var key := [c.x / CHUNK, c.y / CHUNK, c.y >= ROOF_H - 1]
+		if not walls.has(key):
+			walls[key] = []
+		walls[key].append(cell_pos(c, WALL_H * 0.5))
 
 	# One MultiMesh per chunk keeps draw calls low on phones without running
 	# into the per-object light limit.
@@ -197,7 +276,7 @@ func _build_geometry() -> void:
 			mm.set_instance_transform(i, Transform3D(Basis(), walls[key][i]))
 		var mmi := MultiMeshInstance3D.new()
 		mmi.multimesh = mm
-		mmi.material_override = shelf_mat if key[2] else wall_mat
+		mmi.material_override = yard_wall if key[2] else wall_mat
 		add_child(mmi)
 
 	for cx in range(0, W, CHUNK):
@@ -205,8 +284,19 @@ func _build_geometry() -> void:
 			var sx := mini(CHUNK, W - cx) * CELL
 			var sz := mini(CHUNK, H - cy) * CELL
 			var mid := Vector3(cx * CELL + sx * 0.5, 0, cy * CELL + sz * 0.5)
-			box(Vector3(sx, 0.2, sz), mid + Vector3(0, -0.1, 0), floor_mat)
-			box(Vector3(sx, 0.2, sz), mid + Vector3(0, WALL_H + 0.1, 0), ceil_mat, false)
+			box(Vector3(sx, 0.2, sz), mid + Vector3(0, -0.1, 0), yard_mat if cy >= ROOF_H - 3 else floor_mat)
+			if cy < ROOF_H:
+				var roof := mini(CHUNK, ROOF_H - cy) * CELL
+				box(Vector3(sx, 0.2, roof), Vector3(mid.x, WALL_H + 0.1, cy * CELL + roof * 0.5), ceil_mat, false)
+
+	for e in YARD:
+		prop(e[1], cell_pos(e[0]), e[2], e[3])
+	for e in DECOR:
+		prop(e[1], cell_pos(e[0]), e[2], e[3])
+	# the city beyond the fence
+	for i in 8:
+		var b := prop(["building_A", "building_C", "building_E"][i % 3], Vector3(i * 12.0 - 2.0, 0.0, H * CELL + 7.0), 5.0 + (i % 3), PI)
+		b.scale.y *= 1.4
 
 func _touches_floor(c: Vector2i) -> bool:
 	for dx in range(-1, 2):
@@ -231,7 +321,32 @@ func _build_gates() -> void:
 		gate_nodes.append(g)
 
 func _build_lamps() -> void:
+	for x in [6, 17, 28]:
+		var street := prop("streetlight", cell_pos(Vector2i(x, 35)), 4.5, 0.0)
+		var sl := OmniLight3D.new()
+		sl.position = street.position + Vector3(0, 4.4, 0)
+		sl.omni_range = 18.0
+		sl.light_energy = 3.0
+		sl.light_color = Color(0.55, 0.68, 1.0)
+		sl.distance_fade_enabled = true
+		sl.distance_fade_begin = 32.0
+		add_child(sl)
+		lamps.append(sl)
+		_shaft(sl.position, 4.4, sl.light_color)
+	# moonlight over the whole yard
+	var moonlight := OmniLight3D.new()
+	moonlight.position = Vector3(W * CELL * 0.5, 14.0, 36.0 * CELL)
+	moonlight.omni_range = 48.0
+	moonlight.omni_attenuation = 0.5
+	moonlight.light_energy = 1.1
+	moonlight.light_color = Color(0.45, 0.55, 0.9)
+	moonlight.distance_fade_enabled = true
+	moonlight.distance_fade_begin = 55.0
+	add_child(moonlight)
+	_build_rain()
 	for name_ in ROOMS:
+		if name_ == "patio":
+			continue
 		var r: Rect2i = ROOMS[name_]
 		var spots := [Vector2(r.position) + Vector2(r.size) * 0.5]
 		if r.size.x * r.size.y > 60:
@@ -247,6 +362,51 @@ func _build_lamps() -> void:
 			l.distance_fade_length = 6.0
 			add_child(l)
 			lamps.append(l)
+			_shaft(l.position, WALL_H - 0.4, l.light_color)
+
+func _build_rain() -> void:
+	var drop := QuadMesh.new()
+	drop.size = Vector2(0.012, 0.35)
+	var m := StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.albedo_color = Color(0.6, 0.7, 1.0, 0.28)
+	m.billboard_mode = BaseMaterial3D.BILLBOARD_FIXED_Y
+	drop.material = m
+	var rain := CPUParticles3D.new()
+	rain.mesh = drop
+	rain.amount = 250 if Quality.is_low() else 800
+	rain.lifetime = 0.8
+	rain.preprocess = 0.8
+	rain.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
+	rain.emission_box_extents = Vector3(W * CELL * 0.5, 0.1, 6.0 * CELL)
+	rain.direction = Vector3.DOWN
+	rain.spread = 2.0
+	rain.gravity = Vector3.ZERO
+	rain.initial_velocity_min = 9.0
+	rain.initial_velocity_max = 11.0
+	rain.position = Vector3(W * CELL * 0.5, 8.0, 35.0 * CELL)
+	add_child(rain)
+
+## Fake volumetric light: an additive cone under each lamp.
+func _shaft(top: Vector3, height: float, color: Color) -> void:
+	var cone := CylinderMesh.new()
+	cone.top_radius = 0.15
+	cone.bottom_radius = height * 0.42
+	cone.height = height
+	cone.radial_segments = 16
+	cone.rings = 1
+	cone.cap_top = false
+	cone.cap_bottom = false
+	var m := ShaderMaterial.new()
+	m.shader = load("res://coop/shaders/shaft.gdshader")
+	m.set_shader_parameter("color", color)
+	var mi := MeshInstance3D.new()
+	mi.mesh = cone
+	mi.material_override = m
+	mi.position = top - Vector3(0, height * 0.5, 0)
+	mi.visibility_range_end = 30.0
+	add_child(mi)
 
 func set_power(on: bool) -> void:
 	for l in lamps:
@@ -256,7 +416,7 @@ func _build_signs() -> void:
 	var names := {
 		"entrada": "SALIDA", "hall": "HALL", "almacen": "ALMACÉN", "lab": "LABORATORIO",
 		"nido": "IMPRESORA MADRE", "calderas": "CALDERAS", "oficina": "OFICINA",
-		"banos": "BAÑOS", "taller": "TALLER",
+		"banos": "BAÑOS", "taller": "TALLER", "patio": "PATIO",
 	}
 	var font := load("res://assets/VT323-Regular.ttf")
 	for k in names:

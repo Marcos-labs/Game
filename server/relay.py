@@ -16,6 +16,11 @@ import random
 import time
 from pathlib import Path
 
+try:
+    import brotli  # optional: about 20% smaller downloads than gzip
+except ImportError:
+    brotli = None
+
 from aiohttp import WSMsgType, web
 
 PROTO = 1
@@ -154,13 +159,24 @@ async def websocket_handler(request: web.Request):
 
 
 def precompress(root: Path):
-    """aiohttp sends file.gz instead of file to browsers that accept gzip."""
+    """aiohttp sends file.br / file.gz instead of file to browsers that accept them."""
+    packers = [(".gz", lambda raw: gzip.compress(raw, 6))]
+    if brotli:
+        packers.append((".br", lambda raw: brotli.compress(raw, quality=9)))
     for path in root.iterdir():
-        if path.suffix in (".wasm", ".pck", ".js"):
-            packed = path.with_name(path.name + ".gz")
+        if path.suffix not in (".wasm", ".pck", ".js"):
+            continue
+        for suffix, pack in packers:
+            packed = path.with_name(path.name + suffix)
             if not packed.exists() or packed.stat().st_mtime < path.stat().st_mtime:
-                print("compressing", path.name)
-                packed.write_bytes(gzip.compress(path.read_bytes(), 6))
+                print("compressing", packed.name)
+                packed.write_bytes(pack(path.read_bytes()))
+
+
+async def revalidate(_request, response):
+    """Browsers keep the files and only ask "has it changed?": repeat visits are instant."""
+    if isinstance(response, web.FileResponse):
+        response.headers["Cache-Control"] = "no-cache"
 
 
 def build_app(web_dir: str | None) -> web.Application:
@@ -175,6 +191,7 @@ def build_app(web_dir: str | None) -> web.Application:
         async def index(_request):
             return web.FileResponse(root / "index.html")
 
+        app.on_response_prepare.append(revalidate)
         app.router.add_get("/", index)
         app.router.add_static("/", root)
     return app

@@ -1,5 +1,5 @@
 class_name CoopProps
-## Low-poly items and friends, built from primitives.
+## Low-poly items (primitives) and the animated friends.
 
 const COLORS := [Color(0.95, 0.75, 0.2), Color(0.25, 0.7, 0.95), Color(0.4, 0.85, 0.35), Color(0.9, 0.4, 0.8)]
 
@@ -73,32 +73,38 @@ static func item(type: String) -> Node3D:
 				part(n, _cyl(0.075, 0.075, 0.05), Color(0.7, 0.55, 0.2), Vector3(s, 0, 0), Vector3(0, 0, PI / 2))
 	return n
 
-## A friend: capsule body, big head, very worried eyes.
+const CHARS := ["Rogue_Hooded", "Mage", "Barbarian", "Rogue"]
+
+## A friend: animated CC0 character (KayKit). The model faces +Z, players face -Z.
 static func avatar(index: int, player_name: String) -> Node3D:
 	var color: Color = COLORS[index % COLORS.size()]
 	var root := Node3D.new()
-	var body := Node3D.new()
+	var body: Node3D = load("res://assets/kaykit/chars/%s.glb" % CHARS[index % CHARS.size()]).instantiate()
 	body.name = "Body"
+	body.scale = Vector3.ONE * 0.72
+	body.rotation.y = PI
 	root.add_child(body)
-	var torso := CapsuleMesh.new()
-	torso.radius = 0.24
-	torso.height = 0.8
-	torso.radial_segments = 10
-	part(body, torso, color, Vector3(0, 0.85, 0))
-	part(body, _ball(0.25), Color(0.93, 0.75, 0.62), Vector3(0, 1.45, 0))
-	for s in [-1.0, 1.0]:
-		part(body, _ball(0.085), Color.WHITE, Vector3(s * 0.1, 1.5, -0.2), Vector3.ZERO, 0.35)
-		part(body, _ball(0.033), Color.BLACK, Vector3(s * 0.1, 1.5, -0.285))
-		for limb in [["Arm", 0.33, 1.12, 0.55], ["Leg", 0.13, 0.55, 0.55]]:
-			var joint := Node3D.new()
-			joint.name = "%s%s" % [limb[0], "L" if s < 0 else "R"]
-			joint.position = Vector3(s * limb[1], limb[2], 0)
-			body.add_child(joint)
-			part(joint, _cyl(0.07, 0.06, limb[3]), color.darkened(0.35), Vector3(0, -limb[3] * 0.5, 0))
+	# no fantasy weapons or hats in a warehouse
+	for slot in body.find_children("handslot*", "", true, false):
+		for c in slot.get_children():
+			c.free()
+	for mi in body.find_children("*", "MeshInstance3D", true, false):
+		if "Hat" in str(mi.name) or "Cape" in str(mi.name):
+			mi.free()
+	var anim := body.find_child("AnimationPlayer", true, false) as AnimationPlayer
+	for n in ["Idle", "Walking_A", "Running_A", "Sit_Floor_Idle", "Jump_Idle"]:
+		anim.get_animation(n).loop_mode = Animation.LOOP_LINEAR
+	anim.play("Idle")
 	var hand := Node3D.new()
 	hand.name = "Hand"
-	hand.position = Vector3(0.3, 0.95, -0.35)
-	body.add_child(hand)
+	hand.position = Vector3(0.3, 0.9, -0.35)
+	root.add_child(hand)
+	var glow := OmniLight3D.new()
+	glow.light_color = color
+	glow.light_energy = 0.5
+	glow.omni_range = 2.2
+	glow.position.y = 1.6
+	root.add_child(glow)
 	var tag := Label3D.new()
 	tag.name = "Tag"
 	tag.text = player_name
@@ -108,6 +114,6 @@ static func avatar(index: int, player_name: String) -> Node3D:
 	tag.modulate = color
 	tag.outline_size = 12
 	tag.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-	tag.position.y = 1.95
+	tag.position.y = 2.05
 	root.add_child(tag)
 	return root

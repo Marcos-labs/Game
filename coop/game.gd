@@ -7,12 +7,22 @@ extends Node3D
 const Monster := preload("res://coop/monster.gd")
 const LocalPlayer := preload("res://coop/player.gd")
 const Hud := preload("res://coop/hud.gd")
+const Cinematic := preload("res://coop/cinematic.gd")
 const PRINTER := preload("res://models/bambu_lab_p1s_low_poly.glb")
 
 const SEND_RATE := 1.0 / 15.0
 const SNAP_RATE := 1.0 / 10.0
 const WAKE_DELAY := 20.0
 const CAGE_TIME := 55.0
+const GHOST_TIME := 12.0      # dead before being printed again as a copy
+const MAX_BOTS := 3           # the Sentinel plus printed helpers
+const NOTES := [
+	[Vector2i(3, 3), "Diario de Jake, día 3: «Imprimí una mano para probar. Me saludó.»"],
+	[Vector2i(30, 3), "Día 11: «Nadie contesta los mensajes. El otro Jake sí. Escucha muy bien.»"],
+	[Vector2i(3, 25), "Día 19: «Escaneé vuestras fotos. Con tres ángulos basta para una copia.»"],
+	[Vector2i(30, 24), "Día 27: «La copia no duerme. Me mira dormir y practica mi cara.»"],
+	[Vector2i(25, 39), "Última hoja: «Si lees esto, yo ya no soy yo. Borrad la carpeta AMIGOS.»"],
+]
 const RESCUE_TIME := 3.0
 const PRINTER_TIME := 24.0
 const LEVER_WINDOW := 6.0
@@ -28,7 +38,14 @@ const LOCKERS := [
 const FUSE_SPOTS := [Vector2i(2, 2), Vector2i(31, 2), Vector2i(2, 25), Vector2i(31, 25)]
 
 var level: CoopLevel
-var monster
+var monster          # the Sentinel, same as monsters[0]
+var monsters: Array = []
+var puppets: Dictionary = {}   # player id -> body of a human copy
+var notes_read: Dictionary = {}
+var note_nodes: Array = []
+var cinematic
+var post: ShaderMaterial
+var next_cage := 0
 var me
 var hud
 
@@ -83,12 +100,11 @@ func _ready() -> void:
 	_place_objectives()
 	_place_items()
 
-	monster = Monster.new()
-	monster.game = self
-	monster.level = level
-	monster.position = CoopLevel.cell_pos(Vector2i(17, 4))
+	monster = _spawn_monster("main", CoopLevel.cell_pos(Vector2i(17, 4)))
 	monster.timer = WAKE_DELAY
-	add_child(monster)
+	# a pair has it harder than a group of four
+	monster.pace = [0.9, 0.9, 0.9, 0.95, 1.0][clampi(Net.players.size(), 0, 4)]
+	_place_notes()
 
 	var index := 0
 	var ids := Net.players.keys()
@@ -99,7 +115,7 @@ func _ready() -> void:
 			"name": Net.players[id], "color": index, "st": "free", "pos": spawn, "yaw": 0.0,
 			"pitch": 0.0, "light": false, "hidden": -1, "seen_hiding": false, "item": -1,
 			"timer": 0.0, "struggle": 0.0, "safe": 0.0, "cage": -1, "battery": 100.0,
-			"cool": 0.0, "beam": 0.0, "epoch": 0,
+			"cool": 0.0, "beam": 0.0, "epoch": 0, "by": 0,
 		}
 		if id != my_id:
 			var a := CoopProps.avatar(index, Net.players[id])
@@ -125,8 +141,12 @@ func _ready() -> void:
 	Net.message.connect(_on_message)
 	Net.players_changed.connect(_on_left)
 	Net.failed.connect(_on_net_failed)
-	hud.say("Jake: «¿Me hacéis un último favor? Venid al almacén.»", 6.0)
-	hud.say("Jake: «La impresora ya casi termina. Me está imprimiendo otra vez.»", 6.0)
+	_build_post()
+	cinematic = Cinematic.new()
+	add_child(cinematic)
+	cinematic.intro(self)
+	hud.say("Jake: «¿Me hacéis un último favor? Venid al almacén.»", 8.0)
+	hud.say("Jake: «La impresora ya casi termina. Me está imprimiendo otra vez.»", 9.0)
 
 func _loop_music(path: String, db: float) -> AudioStreamPlayer:
 	var p := AudioStreamPlayer.new()
@@ -139,8 +159,20 @@ func _loop_music(path: String, db: float) -> AudioStreamPlayer:
 
 func _build_environment() -> void:
 	var env := Environment.new()
-	env.background_mode = Environment.BG_COLOR
-	env.background_color = Color.BLACK
+	var sky := ProceduralSkyMaterial.new()
+	sky.sky_top_color = Color(0.008, 0.012, 0.04)
+	sky.sky_horizon_color = Color(0.11, 0.07, 0.12)
+	sky.ground_horizon_color = Color(0.11, 0.07, 0.12)
+	sky.ground_bottom_color = Color.BLACK
+	env.background_mode = Environment.BG_SKY
+	env.sky = Sky.new()
+	env.sky.sky_material = sky
+	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+	env.tonemap_exposure = 1.15
+	if not Quality.is_low():
+		env.glow_enabled = true
+		env.glow_intensity = 0.7
+		env.glow_bloom = 0.05
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	env.ambient_light_color = Color(0.33, 0.35, 0.48)
 	# the browser renderer comes out darker than the phone one
@@ -148,6 +180,12 @@ func _build_environment() -> void:
 	env.fog_enabled = true
 	env.fog_light_color = Color(0.015, 0.01, 0.02)
 	env.fog_density = 0.035
+	var moon := MeshInstance3D.new()
+	moon.mesh = CoopProps._ball(5.0)
+	moon.material_override = CoopProps.mat(Color(0.75, 0.82, 1.0), 1.6)
+	moon.material_override.disable_fog = true
+	moon.position = Vector3(20, 55, 190)
+	add_child(moon)
 	var we := WorldEnvironment.new()
 	we.environment = env
 	add_child(we)
@@ -178,7 +216,7 @@ func _place_objectives() -> void:
 	var metal := CoopLevel.noise_material(Color(0.3, 0.34, 0.4), 0.3, 1.0)
 	var rust := CoopLevel.noise_material(Color(0.4, 0.2, 0.12), 0.6, 1.5)
 
-	exit_pos = CoopLevel.cell_pos(Vector2i(17, 26)) + Vector3(-1.25, 0, 0.9)
+	exit_pos = CoopLevel.cell_pos(Vector2i(17, 40)) + Vector3(-1.25, 0, 0.9)
 	level.box(Vector3(3.0, 2.6, 0.2), exit_pos + Vector3(0, 1.3, 0.3), rust)
 	_sign("SALIDA (sin corriente)", exit_pos + Vector3(0, 2.75, 0), Color(0.9, 0.3, 0.3)).name = "ExitSign"
 	exit_light = OmniLight3D.new()
@@ -250,6 +288,61 @@ func _place_objectives() -> void:
 		fuse_nodes.append(n)
 	set_meta("spare_corner", spare)
 
+func _spawn_monster(kind: String, pos: Vector3):
+	var m = Monster.new()
+	m.kind = kind
+	m.game = self
+	m.level = level
+	m.position = pos
+	m.net_pos = pos
+	add_child(m)
+	monsters.append(m)
+	return m
+
+## Host: the printer spits out another helper.
+func add_bot() -> void:
+	if monsters.size() >= MAX_BOTS:
+		return
+	var m = _spawn_monster("copy", CoopLevel.cell_pos(Vector2i(17, 4)))
+	m.state = "dormant"
+	m.timer = 4.0
+	emit_event({"e": "newbot"})
+
+func _place_notes() -> void:
+	for i in NOTES.size():
+		var pos := CoopLevel.cell_pos(NOTES[i][0], 0.7)
+		var n := Node3D.new()
+		n.position = pos
+		add_child(n)
+		CoopProps.part(n, CoopProps._box(0.28, 0.36, 0.02), Color(0.95, 0.9, 0.7), Vector3.ZERO, Vector3(-0.4, 0, 0), 1.2)
+		note_nodes.append(n)
+
+func _build_post() -> void:
+	var layer := CanvasLayer.new()
+	layer.layer = 4
+	add_child(layer)
+	var rect := ColorRect.new()
+	rect.set_anchors_preset(Control.PRESET_FULL_RECT)
+	rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	post = ShaderMaterial.new()
+	post.shader = load("res://coop/shaders/post.gdshader")
+	rect.material = post
+	layer.add_child(rect)
+
+func nearest_monster(pos: Vector3):
+	var best = monster
+	for m in monsters:
+		if pos.distance_to(m.position) < pos.distance_to(best.position):
+			best = m
+	return best
+
+func monster_of(p: Dictionary):
+	return monsters[clampi(p.by, 0, monsters.size() - 1)]
+
+func hear_all(pos: Vector3, radius: float) -> void:
+	for m in monsters:
+		m.hear(pos, radius)
+
 func _place_items() -> void:
 	var spare: Vector2i = get_meta("spare_corner")
 	var list := [
@@ -279,12 +372,18 @@ func cage_front(i: int) -> Vector3:
 	return CoopLevel.cell_pos(c + Vector2i(1 if c.x < 17 else -1, 0))
 
 func free_cage() -> int:
-	for i in CAGES.size():
-		var used := false
-		for id in players:
-			if players[id].st == "caged" and players[id].cage == i:
-				used = true
-		if not used:
+	var used := []
+	for id in players:
+		if players[id].st == "caged":
+			used.append(players[id].cage)
+	for m in monsters:
+		if m.state == "carry":
+			used.append(m.cage)
+	# never the same cage twice in a row
+	for k in CAGES.size():
+		var i := (next_cage + k) % CAGES.size()
+		if not i in used:
+			next_cage = i + 1
 			return i
 	return 0
 
@@ -317,6 +416,9 @@ func interaction(id: int) -> Dictionary:
 		return {"k": "printer", "label": "Mantén: apagar la Impresora Madre", "hold": true}
 	if phase == 3 and _flat(pos, exit_pos) < 2.6:
 		return {"k": "exit", "label": "¡HUIR!"}
+	for i in NOTES.size():
+		if not notes_read.has(i) and _flat(pos, CoopLevel.cell_pos(NOTES[i][0])) < 1.8:
+			return {"k": "note", "i": i, "label": "Leer hoja"}
 	var best := -1
 	var best_d := 1.8
 	for i in items.size():
@@ -357,21 +459,30 @@ func _host_act(id: int, d: Dictionary) -> void:
 			if p.st == "grabbed":
 				p.struggle += 1.0
 				if p.struggle >= STRUGGLE_NEEDED:
-					monster.stun(2.5)
+					monster_of(p).stun(2.5)
 					if p.st == "grabbed":
 						release(id)
 		"ping":
 			if p.cool > 0.0:
 				return
-			p.cool = 2.0 if p.st != "dead" else 8.0
-			emit_event({"e": "ping", "id": id, "n": int(d.get("n", 0)), "pos": _v(p.pos)})
-			monster.hear(p.pos, 14.0)
+			var boo: bool = p.st in ["dead", "copy"]
+			p.cool = 9.0 if boo else 2.0
+			var fooled := false
+			if boo:
+				for m in monsters:
+					fooled = m.lure(p.pos) or fooled
+			else:
+				hear_all(p.pos, 14.0)
+			emit_event({"e": "ping", "id": id, "n": int(d.get("n", 0)), "pos": _v(p.pos), "f": fooled})
 
 func _host_interact(id: int, p: Dictionary) -> void:
 	var it := interaction(id)
 	if it.is_empty() or it.get("hold", false):
 		return
 	match it.k:
+		"note":
+			notes_read[it.i] = true
+			emit_event({"e": "note", "i": it.i, "id": id})
 		"item":
 			_drop(id)
 			items[it.i].holder = id
@@ -385,14 +496,14 @@ func _host_interact(id: int, p: Dictionary) -> void:
 			fuses_in += fuses_held
 			fuses_held = 0
 			emit_event({"e": "sound", "s": "zap", "pos": _v(panel_pos), "db": 0})
-			monster.hear(panel_pos, 16.0)
+			hear_all(panel_pos, 16.0)
 			if fuses_in >= 3:
 				_next_phase(1)
 		"lever":
 			levers[it.i] = LEVER_WINDOW
 			emit_event({"e": "sound", "s": "bonk", "pos": _v(lever_pos[it.i]), "db": 6})
 			emit_event({"e": "msg", "t": "%s ha bajado la palanca %s" % [p.name, "A" if it.i == 0 else "B"]})
-			monster.hear(lever_pos[it.i], 18.0)
+			hear_all(lever_pos[it.i], 18.0)
 			if (levers[0] > 0.0 and levers[1] > 0.0) or active_count() < 2:
 				_next_phase(2)
 		"locker":
@@ -400,8 +511,8 @@ func _host_interact(id: int, p: Dictionary) -> void:
 				p.hidden = -1
 			else:
 				p.hidden = it.i
-				p.seen_hiding = monster.state == "chase" and monster.target == id and monster.can_see(id) \
-					and monster.position.distance_to(p.pos) < 7.0
+				p.seen_hiding = monsters.any(func(m): return m.state == "chase" and m.target == id \
+					and m.can_see(id) and m.position.distance_to(p.pos) < 7.0)
 			emit_event({"e": "locker", "id": id, "i": p.hidden, "exit": it.i})
 		"exit":
 			p.st = "out"
@@ -419,31 +530,53 @@ func _host_hold(id: int, p: Dictionary, dt: float) -> void:
 			release(it.i)
 			emit_event({"e": "msg", "t": "%s ha sacado a %s de la jaula. ¡Corred!" % [p.name, players[it.i].name]})
 	elif it.k == "printer":
-		printed += dt
+		# knowing what Jake wrote makes it faster to shut down
+		printed += dt * (1.0 + 0.1 * notes_read.size())
 		if noise_t <= 0.0:
 			noise_t = 2.0
-			monster.hear(printer_pos, 22.0)
+			hear_all(printer_pos, 22.0)
 			emit_event({"e": "sound", "s": "alarm", "pos": _v(printer_pos), "db": -4})
 		if printed >= PRINTER_TIME:
 			_next_phase(3)
 
+## A human copy catches a friend: straight to the print queue.
+func _copy_grab(id: int, p: Dictionary) -> void:
+	if p.cool > 0.0:
+		return
+	p.cool = 1.0
+	emit_event({"e": "swing", "id": id})
+	for other in players:
+		var o: Dictionary = players[other]
+		if o.st == "free" and o.hidden < 0 and o.safe <= 0.0 and _flat(p.pos, o.pos) < 1.7 \
+				and level.line_of_sight(p.pos, o.pos):
+			p.cool = 14.0
+			_drop(other)
+			emit_event({"e": "grabbed", "id": other, "by": 0})
+			cage_player(other, free_cage())
+			emit_event({"e": "msg", "t": "La copia de %s ha entregado a %s." % [p.name, o.name]})
+			return
+
 func _host_use(id: int, p: Dictionary) -> void:
+	if p.st == "copy":
+		_copy_grab(id, p)
+		return
 	if p.st != "free" or p.item < 0 or p.hidden >= 0 or p.cool > 0.0:
 		return
 	var it: Dictionary = items[p.item]
 	var fwd := Vector3(-sin(p.yaw), 0, -cos(p.yaw))
-	var to: Vector3 = monster.position - p.pos
+	var m = nearest_monster(p.pos)
+	var to: Vector3 = m.position - p.pos
 	to.y = 0
 	var dist := to.length()
-	var sees: bool = level.line_of_sight(p.pos, monster.position)
+	var sees: bool = level.line_of_sight(p.pos, m.position)
 	match it.t:
 		"bate":
 			p.cool = 1.2
 			var hit := dist < 2.7 and fwd.angle_to(to) < deg_to_rad(65) and sees
 			emit_event({"e": "swing", "id": id})
-			if hit and monster.stun(3.5):
+			if hit and m.stun(3.5):
 				p.cool = 5.0
-				emit_event({"e": "sound", "s": "bonk", "pos": _v(monster.position), "db": 10})
+				emit_event({"e": "sound", "s": "bonk", "pos": _v(m.position), "db": 10})
 				emit_event({"e": "msg", "t": "%s le ha dado un batazo. ¡BONK!" % p.name})
 		"clavadora":
 			if it.n <= 0:
@@ -454,10 +587,10 @@ func _host_use(id: int, p: Dictionary) -> void:
 			p.cool = 2.0
 			emit_event({"e": "sound", "s": "zap", "pos": _v(p.pos), "db": 8})
 			if dist < 16.0 and fwd.angle_to(to) < deg_to_rad(5.0 + 30.0 / maxf(dist, 1.0)) and sees:
-				monster.stun(4.5)
+				m.stun(4.5)
 				emit_event({"e": "msg", "t": "¡%s le ha clavado! (quedan %d clavos)" % [p.name, it.n]})
 			else:
-				monster.hear(p.pos, 30.0)
+				hear_all(p.pos, 30.0)
 		"pollo":
 			var land: Vector3 = p.pos
 			for i in 18:
@@ -471,7 +604,7 @@ func _host_use(id: int, p: Dictionary) -> void:
 			it.holder = 0
 			it.pos = Vector3(land.x, 0.35, land.z)
 			emit_event({"e": "chicken", "i": index, "pos": _v(it.pos)})
-			monster.hear(it.pos, 32.0)
+			hear_all(it.pos, 32.0)
 		"platano":
 			var index2: int = p.item
 			p.item = -1
@@ -490,19 +623,20 @@ func _drop(id: int) -> void:
 	it.pos = Vector3(p.pos.x, 0.35, p.pos.z)
 	p.item = -1
 
-func grab(id: int) -> void:
+func grab(id: int, by := 0) -> void:
 	var p: Dictionary = players[id]
 	p.st = "grabbed"
+	p.by = by
 	p.hidden = -1
 	p.struggle = 0.0
 	_drop(id)
-	emit_event({"e": "grabbed", "id": id})
+	emit_event({"e": "grabbed", "id": id, "by": by})
 
 func release(id: int) -> void:
 	if not players.has(id) or not players[id].st in ["grabbed", "caged"]:
 		return
 	var p: Dictionary = players[id]
-	var spot: Vector3 = cage_front(p.cage) if p.st == "caged" else monster.position
+	var spot: Vector3 = cage_front(p.cage) if p.st == "caged" else monster_of(p).position
 	p.st = "free"
 	p.safe = 3.5
 	p.cage = -1
@@ -523,8 +657,11 @@ func _next_phase(n: int) -> void:
 	if n <= phase:
 		return
 	phase = n
-	monster.rage = [1.0, 1.06, 1.12, 1.2][n]
+	for m in monsters:
+		m.rage = [1.0, 1.04, 1.08, 1.14][n]
 	emit_event({"e": "phase", "n": n})
+	if n == 2 or n == 3:
+		add_bot()
 	if n < 3:
 		_start_lockdown()
 
@@ -537,7 +674,8 @@ func _start_lockdown() -> void:
 
 func _host_step(delta: float) -> void:
 	noise_t -= delta
-	monster.think(delta)
+	for m in monsters:
+		m.think(delta)
 	if phase >= 1 and phase < 3:
 		next_lockdown -= delta
 		if next_lockdown <= 0.0:
@@ -551,13 +689,24 @@ func _host_step(delta: float) -> void:
 		p.cool = maxf(p.cool - delta, 0.0)
 		p.safe = maxf(p.safe - delta, 0.0)
 		if p.st == "grabbed":
-			p.pos = monster.position + monster.forward() * 0.8
+			var m = monster_of(p)
+			p.pos = m.position + m.forward() * 0.8
 			p.struggle = maxf(p.struggle - delta * 1.5, 0.0)
 		elif p.st == "caged":
 			p.timer -= delta
 			if p.timer <= 0.0:
 				p.st = "dead"
+				p.timer = GHOST_TIME
 				emit_event({"e": "died", "id": id})
+				add_bot()
+		elif p.st == "dead":
+			p.timer -= delta
+			if p.timer <= 0.0:
+				p.st = "copy"
+				p.cool = 8.0
+				p.pos = CoopLevel.cell_pos(Vector2i(17, 6))
+				p.epoch += 1
+				emit_event({"e": "reborn", "id": id, "pos": _v(p.pos), "epoch": p.epoch})
 		elif p.st == "free":
 			_flashlight(id, p, delta)
 
@@ -565,8 +714,9 @@ func _host_step(delta: float) -> void:
 		var it: Dictionary = items[i]
 		if it.gone > 0.0:
 			it.gone -= delta
-		elif it.t == "platano" and it.holder == 0 and it.get("armed", 0.0) > 0.0 and _flat(it.pos, monster.position) < 0.9:
-			if monster.stun(4.5, true):
+		elif it.t == "platano" and it.holder == 0 and it.get("armed", 0.0) > 0.0 \
+				and _flat(it.pos, nearest_monster(it.pos).position) < 0.9:
+			if nearest_monster(it.pos).stun(4.5, true):
 				it.erase("armed")
 				it.gone = 45.0
 				emit_event({"e": "sound", "s": "slip", "pos": _v(it.pos), "db": 10})
@@ -587,13 +737,14 @@ func _flashlight(id: int, p: Dictionary, delta: float) -> void:
 		p.battery = minf(p.battery + delta * 4.0, 100.0)
 		return
 	p.battery = maxf(p.battery - delta * 1.2, 0.0)
-	var to: Vector3 = monster.position - p.pos
+	var m = nearest_monster(p.pos)
+	var to: Vector3 = m.position - p.pos
 	to.y = 0
 	var fwd := Vector3(-sin(p.yaw), 0, -cos(p.yaw))
 	var aimed := to.length() < 8.0 and fwd.angle_to(to) < deg_to_rad(16) \
-		and level.line_of_sight(p.pos, monster.position)
+		and level.line_of_sight(p.pos, m.position)
 	p.beam = p.beam + delta if aimed and p.battery >= 30.0 else maxf(p.beam - delta, 0.0)
-	if p.beam > 1.1 and monster.stun(3.0):
+	if p.beam > 1.1 and m.stun(3.0):
 		p.beam = 0.0
 		p.battery -= 30.0
 		emit_event({"e": "msg", "t": "%s lo ha cegado con la linterna." % p.name})
@@ -621,12 +772,13 @@ func _snapshot() -> Dictionary:
 	var ps := {}
 	for id in players:
 		var p: Dictionary = players[id]
-		ps[str(id)] = [p.st, p.item, p.hidden, snappedf(p.timer, 0.1), p.struggle, int(p.battery), p.cage]
+		ps[str(id)] = [p.st, p.item, p.hidden, snappedf(p.timer, 0.1), p.struggle, int(p.battery), p.cage, p.by]
 	var its := []
 	for it in items:
 		its.append([it.holder, _v(it.pos), it.n, 1 if it.gone > 0.0 else 0])
 	return {
-		"k": "snap", "m": [_v(monster.position), snappedf(monster.yaw, 0.01), monster.state, monster.target],
+		"k": "snap", "m": monsters.map(func(m): return [_v(m.position), snappedf(m.yaw, 0.01), m.state, m.target]),
+		"n": notes_read.keys(),
 		"p": ps, "i": its, "f": fuses.map(func(f): return 1 if f.taken else 0),
 		"o": [phase, fuses_in, fuses_held, snappedf(printed, 0.1), levers[0], levers[1], lockdown],
 		"r": rescue.keys().map(func(id): return [id, rescue[id]]),
@@ -645,10 +797,16 @@ func _delta_snapshot() -> Dictionary:
 	return full
 
 func _apply_snapshot(s: Dictionary) -> void:
-	monster.net_pos = _to_v(s.m[0])
-	monster.yaw = s.m[1]
-	monster.state = s.m[2]
-	monster.target = int(s.m[3])
+	for i in s.m.size():
+		if i >= monsters.size():
+			_spawn_monster("copy", _to_v(s.m[i][0]))
+		var m = monsters[i]
+		m.net_pos = _to_v(s.m[i][0])
+		m.yaw = s.m[i][1]
+		m.state = s.m[i][2]
+		m.target = int(s.m[i][3])
+	for n in s.get("n", []):
+		notes_read[int(n)] = true
 	for key in s.get("p", {}):
 		var id := int(key)
 		if not players.has(id):
@@ -662,6 +820,7 @@ func _apply_snapshot(s: Dictionary) -> void:
 		p.struggle = a[4]
 		p.battery = a[5]
 		p.cage = int(a[6])
+		p.by = int(a[7])
 	var its: Array = s.get("i", [])
 	for i in mini(items.size(), its.size()):
 		items[i].holder = int(its[i][0])
@@ -689,7 +848,7 @@ func _on_message(from: int, d: Dictionary) -> void:
 		"pos":
 			if players.has(from):
 				var p: Dictionary = players[from]
-				if p.st in ["free", "dead"]:
+				if p.st in ["free", "dead", "copy"]:
 					var pos := _to_v(d.p)
 					# ignore stale positions sent before a release or a cage
 					if not is_host or int(d.get("e", 0)) == p.epoch:
@@ -712,14 +871,18 @@ func _on_left(left_id: int) -> void:
 		return
 	hud.say("%s se ha desconectado." % players[left_id].name)
 	if is_host:
-		if monster.target == left_id:
-			monster.target = 0
-			monster.state = "patrol"
+		for m in monsters:
+			if m.target == left_id:
+				m.target = 0
+				m.state = "patrol"
 		_drop(left_id)
 	players.erase(left_id)
 	if avatars.has(left_id):
 		avatars[left_id].queue_free()
 		avatars.erase(left_id)
+	if puppets.has(left_id):
+		puppets[left_id].queue_free()
+		puppets.erase(left_id)
 
 func _on_net_failed(reason: String) -> void:
 	Net.last_error = reason
@@ -760,6 +923,25 @@ func _on_event(d: Dictionary) -> void:
 		"awake":
 			play("sting", 4.0)
 			hud.say("Algo se ha despertado en la IMPRESORA MADRE.", 5.0)
+		"newbot":
+			play("sting", 2.0, 0.6)
+			hud.say("La impresora ha sacado OTRA COPIA. Ya no está solo.", 5.0)
+		"note":
+			notes_read[int(d.i)] = true
+			play("zap", -10.0, 0.5)
+			hud.say(NOTES[int(d.i)][1], 8.0)
+			hud.say("Hojas de Jake: %d/%d (la impresora se apaga antes)" % [notes_read.size(), NOTES.size()], 8.0)
+		"reborn":
+			players[id].st = "copy"
+			players[id].pos = _to_v(d.pos)
+			players[id].epoch = int(d.epoch)
+			play("sting", 4.0, 0.5)
+			if mine:
+				me.teleport(_to_v(d.pos))
+				cinematic.reborn(self)
+				hud.say("Te han vuelto a imprimir. Atrapa a tus amigos... o grita para ayudarles.", 8.0)
+			else:
+				hud.say("%s ha vuelto. No es %s." % [who, who], 6.0)
 		"spotted":
 			if mine:
 				play("sting", 2.0, 1.4)
@@ -767,6 +949,7 @@ func _on_event(d: Dictionary) -> void:
 		"grabbed":
 			play_at(CoopSounds.get_sound("scream"), players[id].pos, 8.0, 1.0 + 0.12 * players[id].color)
 			players[id].st = "grabbed"
+			players[id].by = int(d.get("by", 0))
 			if mine:
 				play("scream", 2.0)
 				hud.flash(Color(0.7, 0, 0))
@@ -806,9 +989,10 @@ func _on_event(d: Dictionary) -> void:
 		"ping":
 			var texts := ["«¡CORRED!»", "«¡AYUDA, POR FAVOR!»", "«Aquí estoy»", "«Era él o yo»"]
 			var n: int = clampi(int(d.n), 0, 3)
-			if players[id].st == "dead":
-				play_at(CoopSounds.get_sound("boo"), _to_v(d.pos), 6.0)
-				hud.say("El fantasma de %s dice: «buuu»" % who)
+			if players[id].st in ["dead", "copy"]:
+				play_at(CoopSounds.get_sound("boo"), _to_v(d.pos), 10.0)
+				_ghost_flare(_to_v(d.pos))
+				hud.say("%s grita «BUUU»%s" % [who, " y ELLOS VAN A MIRAR" if d.get("f", false) else ""])
 			else:
 				play_at(CoopSounds.get_sound("squeak"), _to_v(d.pos), -8.0, 0.7 + n * 0.15)
 				hud.say("%s: %s" % [who, texts[n]])
@@ -838,7 +1022,22 @@ func _on_event(d: Dictionary) -> void:
 					hud.say("Podéis iros ya... o volver a por los enjaulados.", 6.0)
 		"end":
 			over = true
-			hud.show_end(d.out, d.lost)
+			if d.out.is_empty():
+				hud.show_end(d.out, d.lost)
+			else:
+				cinematic.escape(self, hud.show_end.bind(d.out, d.lost))
+
+## A cold light where the ghost screamed, so everyone sees the decoy.
+func _ghost_flare(pos: Vector3) -> void:
+	var l := OmniLight3D.new()
+	l.light_color = Color(0.5, 0.8, 1.0)
+	l.light_energy = 4.0
+	l.omni_range = 8.0
+	l.position = pos + Vector3(0, 1.6, 0)
+	add_child(l)
+	var tw := create_tween()
+	tw.tween_property(l, "light_energy", 0.0, 5.0)
+	tw.tween_callback(l.queue_free)
 
 # --- frame ------------------------------------------------------------------
 
@@ -848,7 +1047,7 @@ func _physics_process(delta: float) -> void:
 	clock += delta
 	if is_host:
 		var mine: Dictionary = players[my_id]
-		if mine.st in ["free", "dead"]:
+		if mine.st in ["free", "dead", "copy"]:
 			mine.pos = me.position
 		mine.yaw = me.yaw
 		mine.pitch = me.pitch
@@ -858,7 +1057,7 @@ func _physics_process(delta: float) -> void:
 		if snap_t <= 0.0:
 			snap_t = SNAP_RATE
 			Net.send(_delta_snapshot())
-	elif players.has(my_id) and players[my_id].st in ["free", "dead"]:
+	elif players.has(my_id) and players[my_id].st in ["free", "dead", "copy"]:
 		players[my_id].pos = me.position
 		players[my_id].yaw = me.yaw
 	send_t -= delta
@@ -874,14 +1073,19 @@ func _physics_process(delta: float) -> void:
 			Net.send(msg)
 
 func _process(delta: float) -> void:
-	if not is_host:
-		monster.mirror(delta)
-	monster.animate(delta)
+	for m in monsters:
+		if not is_host:
+			m.mirror(delta)
+		m.animate(delta)
 	level.set_gates(lockdown > 0.0)
 	_update_world(delta)
 	_update_avatars(delta)
-	var near := clampf(1.0 - me.position.distance_to(monster.position) / 14.0, 0.0, 1.0)
-	var hunted: bool = monster.state in ["chase", "carry"] and monster.target == my_id
+	var near := clampf(1.0 - me.position.distance_to(nearest_monster(me.position).position) / 14.0, 0.0, 1.0)
+	var hunted: bool = monsters.any(func(m): return m.state in ["chase", "carry"] and m.target == my_id)
+	var st: String = players[my_id].st if players.has(my_id) else ""
+	var danger := 1.0 if hunted or st == "grabbed" else near * near * 0.6
+	post.set_shader_parameter("danger", 0.0 if st in ["copy", "out"] else danger)
+	post.set_shader_parameter("copy_vision", 1.0 if st == "copy" else 0.0)
 	chase_music.volume_db = lerpf(chase_music.volume_db, -4.0 if hunted else (-40.0 + near * 26.0), delta * 2.0)
 
 func _update_world(delta: float) -> void:
@@ -895,6 +1099,9 @@ func _update_world(delta: float) -> void:
 	for i in fuses.size():
 		fuse_nodes[i].visible = not fuses[i].taken
 		fuse_nodes[i].rotation.y += delta * 2.0
+	for i in note_nodes.size():
+		note_nodes[i].visible = not notes_read.has(i)
+		note_nodes[i].position.y = 0.75 + sin(clock * 2.0 + i) * 0.08
 	panel_label.text = "FUSIBLES %d/3" % fuses_in
 	if fuses_held > 0 and phase == 0:
 		panel_label.text += "\n(lleváis %d)" % fuses_held
@@ -913,30 +1120,37 @@ func _update_world(delta: float) -> void:
 		exit_light.light_color = Color(0.2, 1.0, 0.3)
 
 func _update_avatars(delta: float) -> void:
+	for id in players:
+		if players[id].st == "copy" and id != my_id:
+			_update_puppet(id, delta)
 	for id in avatars:
 		var a: Node3D = avatars[id]
 		var p: Dictionary = players[id]
-		var body: Node3D = a.get_node("Body")
-		a.visible = p.st != "out" and p.st != "dead" and p.hidden < 0
+		a.visible = p.st != "out" and p.st != "copy" and p.hidden < 0
 		var target: Vector3 = p.pos
-		var tilt := 0.0
 		if p.st == "grabbed":
-			target = monster.position + monster.forward() * 0.75 + Vector3(0, 0.9, 0)
-			tilt = sin(clock * 14.0) * 0.6 + 0.9
+			var m = monster_of(p)
+			target = m.position + m.forward() * 0.75 + Vector3(0, 0.7, 0)
 		var moved: float = _flat(a.position, target)
 		a.position = a.position.lerp(target, minf(delta * 12.0, 1.0)) if moved < 5.0 else target
 		a.rotation.y = lerp_angle(a.rotation.y, p.yaw, minf(delta * 12.0, 1.0))
-		body.rotation.z = tilt
-		var swing := 0.0
+		var clip := "Idle"
 		if p.st == "grabbed":
-			swing = sin(clock * 22.0) * 1.6
+			clip = "Jump_Idle"
+		elif p.st == "caged":
+			clip = "Sit_Floor_Idle"
+		elif p.st == "dead":
+			clip = "Death_A"
+		elif moved > 0.25:
+			clip = "Running_A"
 		elif moved > 0.03:
-			swing = sin(clock * (14.0 if moved > 0.25 else 9.0)) * 0.8
-		body.get_node("LegL").rotation.x = swing
-		body.get_node("LegR").rotation.x = -swing
-		body.get_node("ArmL").rotation.x = -swing
-		body.get_node("ArmR").rotation.x = swing if p.item < 0 else 1.2
-		var hand: Node3D = body.get_node("Hand")
+			clip = "Walking_A"
+		var anim := a.get_node("Body").find_child("AnimationPlayer", true, false) as AnimationPlayer
+		if a.get_meta("clip", "") != clip:
+			a.set_meta("clip", clip)
+			anim.play(clip, 0.15)
+		anim.speed_scale = 2.0 if p.st == "grabbed" else 1.0
+		var hand: Node3D = a.get_node("Hand")
 		var want: String = items[p.item].t if p.item >= 0 else ""
 		if hand.get_meta("held", "") != want:
 			hand.set_meta("held", want)
@@ -950,6 +1164,23 @@ func _update_avatars(delta: float) -> void:
 		if beam:
 			beam.visible = p.light
 			beam.rotation.x = p.pitch
+
+## A friend who has been printed again walks around as one of them.
+func _update_puppet(id: int, delta: float) -> void:
+	var p: Dictionary = players[id]
+	if not puppets.has(id):
+		var body = Monster.new()
+		body.kind = "copy"
+		body.game = self
+		body.level = level
+		body.position = p.pos
+		add_child(body)
+		puppets[id] = body
+	var m = puppets[id]
+	m.state = "chase" if m.position.distance_to(p.pos) > 0.3 else "patrol"
+	m.position = m.position.lerp(p.pos, minf(delta * 12.0, 1.0)) if m.position.distance_to(p.pos) < 4.0 else p.pos
+	m.yaw = p.yaw + PI
+	m.animate(delta)
 
 func _beam(length: float, energy: float) -> SpotLight3D:
 	var s := SpotLight3D.new()

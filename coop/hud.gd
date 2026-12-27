@@ -168,7 +168,7 @@ func _process(delta: float) -> void:
 		3: objective.text = "¡HUID por la SALIDA!"
 
 	var rows := PackedStringArray()
-	var names := {"free": "vivo", "grabbed": "¡ATRAPADO!", "caged": "enjaulado", "dead": "impreso", "out": "fuera"}
+	var names := {"free": "vivo", "grabbed": "¡ATRAPADO!", "caged": "enjaulado", "dead": "impreso", "copy": "¡COPIA!", "out": "fuera"}
 	for id in game.players:
 		var o: Dictionary = game.players[id]
 		var extra := " %ds" % int(o.timer) if o.st == "caged" else ""
@@ -195,7 +195,10 @@ func _process(delta: float) -> void:
 			progress.visible = game.rescue.get(game.my_id, 0.0) > 0.0
 			progress.value = game.rescue.get(game.my_id, 0.0) / game.RESCUE_TIME
 		"dead":
-			status.text = "Eres un fantasma. Haz «buuu» para distraerlo (%s)" % ("GRITAR" if Touch.active else "G")
+			status.text = "Fantasma: «buuu» los distrae (%s) · te reimprimen en %d s" % ["GRITAR" if Touch.active else "G", int(p.timer)]
+		"copy":
+			var k := "USAR" if Touch.active else "[clic]"
+			status.text = "ERES UNA COPIA · %s atrapar · %s «buuu» para ayudarles" % [k, "GRITAR" if Touch.active else "G"]
 		"out":
 			status.text = "Estás fuera. Esperando a los demás..."
 		"free":

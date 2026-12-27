@@ -140,7 +140,7 @@ func _physics_process(delta: float) -> void:
 	if Input.is_action_pressed("interact") and st == "free" and game.interaction(game.my_id).get("hold", false):
 		game.act({"a": "hold", "dt": delta})
 
-	if st == "free" or st == "dead":
+	if st in ["free", "dead", "copy"] and not game.cinematic.active:
 		_move(delta, st)
 	else:
 		velocity = Vector3.ZERO
@@ -161,6 +161,8 @@ func _move(delta: float, st: String) -> void:
 		if stamina > 0.35:
 			tired = false
 	var speed := RUN if running else WALK
+	if st == "copy":
+		speed = 3.7
 	velocity.x = direction.x * speed
 	velocity.z = direction.z * speed
 	velocity.y = 0.0 if is_on_floor() else velocity.y - 9.8 * delta
@@ -178,14 +180,14 @@ func _move(delta: float, st: String) -> void:
 	if running and moving and noise <= 0.0 and st == "free":
 		noise = 0.6
 		if game.is_host:
-			game.monster.hear(position, 10.0)
+			game.hear_all(position, 10.0)
 
 func _process(delta: float) -> void:
 	var p := my_state()
 	if p.is_empty():
 		return
 	var st: String = p.st
-	var monster = game.monster
+	var monster = game.monster_of(p) if st == "grabbed" else game.nearest_monster(position)
 
 	var want: String = game.items[p.item].t if p.item >= 0 else ""
 	if want != held:
@@ -197,6 +199,8 @@ func _process(delta: float) -> void:
 	swing_t = maxf(swing_t - delta, 0.0)
 	hand.rotation = Vector3(-sin(swing_t / 0.3 * PI) * 1.3, sin(swing_t / 0.3 * PI) * 0.8, 0)
 	hand.visible = st == "free" and locker < 0
+	if st == "copy":
+		hand.visible = false
 	var has_light := held == "linterna" and float(p.battery) > 0.0
 	flashlight.visible = light_on and has_light and st == "free" and locker < 0
 	phone.visible = st != "out"
@@ -225,6 +229,10 @@ func _process(delta: float) -> void:
 		camera.look_at(game.exit_pos + Vector3(0, 1.0, 0))
 	elif st == "dead":
 		head.position.y = 2.3
+	elif st == "copy":
+		head.position.y = 1.75
+		phone.light_color = Color(1.0, 0.2, 0.15)
+		phone.light_energy = 1.3
 
 	var d: float = position.distance_to(monster.position)
 	heart -= delta

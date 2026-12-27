@@ -35,8 +35,10 @@ func _run() -> void:
 	Net.players = {1: "Marcos", 2: "Lucia", 3: "Dani"}
 	get_tree().set_meta("coop_seed", 7)
 	get_tree().change_scene_to_file("res://coop/game.tscn")
-	await _wait(1.5)
+	await _wait(2.0)
 	var g = get_tree().get_first_node_in_group("coop_game")
+	await _shot("cine")
+	g.cinematic._end()
 	g.monster.timer = 10000.0
 	g.players[2].pos = CoopLevel.cell_pos(Vector2i(16, 22))
 	g.players[3].pos = CoopLevel.cell_pos(Vector2i(17, 21))
@@ -73,6 +75,19 @@ func _run() -> void:
 	g.cage_player(2, 1)
 	await _wait(0.6)
 	await _shot("nido")
+	g.players[2].st = "free"
+	g.me.position = CoopLevel.cell_pos(Vector2i(17, 29))
+	g.me.yaw = PI - 0.25
+	g.players[2].pos = CoopLevel.cell_pos(Vector2i(16, 33))
+	g.players[3].st = "copy"
+	g.players[3].pos = CoopLevel.cell_pos(Vector2i(19, 32))
+	g.players[3].yaw = 0.0
+	await _wait(1.0)
+	await _shot("patio")
+	g.me.position = CoopLevel.cell_pos(Vector2i(2, 15))
+	g.me.yaw = -PI / 2
+	await _wait(0.6)
+	await _shot("almacen")
 	g.players[1].st = "dead"
 	g.hud.show_end(["Marcos", "Dani"], ["Lucia"])
 	await _shot("final")

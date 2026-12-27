@@ -87,3 +87,14 @@ GitHub lo compila solo: repo → Actions → "APK Android" → última ejecució
 Va firmado con una clave de pruebas nueva en cada compilación: para instalar una versión
 nueva hay que desinstalar antes la anterior. Para publicar en Google Play hace falta
 una clave propia y guardarla como secreto del repositorio.
+
+## Novedades
+- **La IA** solo sabe lo que ve u oye, reparte su atención entre jugadores y usa una jaula distinta cada vez.
+- **Te imprimen de nuevo:** si nadie te rescata eres fantasma 12 s y después una **copia**: puedes entregar a tus amigos (USAR / clic) o gritar «buuu» para atraer a los monstruos.
+- **Más copias con IA** salen de la impresora al avanzar y con cada amigo perdido (máximo 3 monstruos).
+- **Patio** exterior con la salida, y **5 hojas del diario de Jake** repartidas: cada una acelera el apagado de la impresora.
+
+Modelos 3D de personajes y objetos: KayKit (Kay Lousberg), licencia CC0 (`assets/kaykit/LICENSE.txt`).
+
+## Actualizar el VPS
+    cd <carpeta del repo> && git pull && bash server/instalar.sh

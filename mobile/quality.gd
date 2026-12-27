@@ -7,6 +7,7 @@ const MODES := ["auto", "low", "high"]
 const LABELS := {"auto": "Auto", "low": "Low", "high": "High"}
 
 var mode := "auto"
+var _fps_t := 0.0
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
@@ -16,6 +17,19 @@ func _ready() -> void:
 	get_tree().node_added.connect(_on_node_added)
 	get_tree().scene_changed.connect(_on_scene_changed)
 	_apply_global()
+
+## Dynamic resolution: a weak phone trades a few pixels for smooth frames.
+func _process(delta: float) -> void:
+	_fps_t += delta
+	if _fps_t < 2.0 or not is_low():
+		return
+	_fps_t = 0.0
+	var fps := Engine.get_frames_per_second()
+	var scale_ := get_tree().root.scaling_3d_scale
+	if fps < 40.0:
+		get_tree().root.scaling_3d_scale = maxf(scale_ - 0.1, 0.5)
+	elif fps > 55.0 and scale_ < 0.8:
+		get_tree().root.scaling_3d_scale = minf(scale_ + 0.05, 0.8)
 
 func is_low() -> bool:
 	if mode == "auto":
