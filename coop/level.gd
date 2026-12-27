@@ -242,6 +242,9 @@ func _build_lamps() -> void:
 			l.omni_range = 10.0
 			l.light_energy = 1.1
 			l.light_color = Color(1.0, 0.25, 0.2) if name_ == "nido" else Color(1.0, 0.72, 0.45)
+			l.distance_fade_enabled = true
+			l.distance_fade_begin = 28.0
+			l.distance_fade_length = 6.0
 			add_child(l)
 			lamps.append(l)
 

@@ -52,6 +52,10 @@ func _add_coop_button() -> void:
 	b.text = "Multiplayer (co-op)"
 	new_game_button.add_sibling(b)
 	b.pressed.connect(func(): get_tree().change_scene_to_file("res://coop/lobby.tscn"))
+	var g := Button.new()
+	g.text = "Graphics: " + Quality.LABELS[Quality.mode]
+	b.add_sibling(g)
+	g.pressed.connect(func(): g.text = "Graphics: " + Quality.cycle())
 
 func _input(event: InputEvent) -> void:
 	if (event is InputEventKey or event is InputEventMouseButton) and event.pressed:

@@ -29,9 +29,14 @@ jobs:
           dir=$HOME/.local/share/godot/export_templates/$TEMPLATES
           mkdir -p $dir && unzip -qj templates.tpz 'templates/android_*' 'templates/version.txt' -d $dir
           rm godot.zip templates.tpz
+      - name: Recuperar la clave de firma
+        uses: actions/cache@v4
+        with:
+          path: ~/debug.keystore
+          key: debug-keystore-v1
       - name: Configurar Android
         run: |
-          keytool -genkeypair -keystore $HOME/debug.keystore -storepass android -keypass android \
+          [ -f $HOME/debug.keystore ] || keytool -genkeypair -keystore $HOME/debug.keystore -storepass android -keypass android \
             -alias androiddebugkey -dname "CN=Android Debug,O=Android,C=US" -keyalg RSA -keysize 2048 -validity 10000
           godot --headless --editor --quit || true
           settings=$(ls $HOME/.config/godot/editor_settings-4*.tres | head -1)

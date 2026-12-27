@@ -23,7 +23,11 @@ var attach_requester: Node = null
 func _ready() -> void:
 	super._ready()
 	attach_banner_panel.visible = false
-	file_list.item_activated.connect(_on_item_activated)
+	if Touch.active:
+		# double tap is awkward on a phone: one tap opens
+		file_list.item_clicked.connect(func(index, _pos, _button): _on_item_activated.call_deferred(index))
+	else:
+		file_list.item_activated.connect(_on_item_activated)
 	up_button.pressed.connect(_go_up)
 	path_edit.text_submitted.connect(_on_path_submitted)
 	_navigate_to(ROOT_DIR)
@@ -110,6 +114,9 @@ func enable_attach_mode(req: Node) -> void:
 	attach_requester = req
 	attach_banner.text = "Choose a photo to send"
 	attach_banner_panel.visible = true
+	# go straight to the photos if there is one to send
+	if not DirAccess.get_files_at(ROOT_DIR + "photos").is_empty():
+		_navigate_to(ROOT_DIR + "photos")
 
 func _handle_attach_selection(fname: String, path: String) -> void:
 	var ext: String = fname.get_extension().to_lower()

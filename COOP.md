@@ -23,7 +23,7 @@ El juego ya trae esa dirección puesta. Se puede cambiar en la sala.
 
 ### Límite de ngrok gratuito: 1 GB de salida al mes
 - Jugar gasta poco (estimado a partir de las pruebas: unos 50 MB/hora con 4 jugadores).
-- La versión de navegador pesa unos 180 MB por descarga: **no la repartas por ngrok gratuito**.
+- La versión de navegador pesa unos 72 MB por descarga (comprimida por el relay): **no la repartas por ngrok gratuito**.
   Si la quieres, usa un dominio propio en el VPS (p. ej. con Caddy) o súbela a itch.io
   y escribe allí la dirección del servidor en la sala.
 - Para servirla desde el relay: `python relay.py --web ../build/web`
@@ -62,6 +62,11 @@ Las taquillas sirven para esconderse, salvo que te haya visto entrar.
 | Correr | CORRER (o palanca a fondo) | Shift |
 | Soltar | SOLTAR | Q |
 | Gritar | GRITAR | G |
+
+## Rendimiento
+
+Menú → `Graphics: Auto / Low / High`. Auto usa Low en móvil y navegador: sin sombras,
+desenfoque CRT con menos muestras, máximo 60 fps y 3D al 80 %.
 
 ## 4. Compilar
 

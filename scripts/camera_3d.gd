@@ -135,4 +135,8 @@ func _try_pho() -> void:
 func _cap_pho() -> void:
 	await RenderingServer.frame_post_draw
 	var i := get_viewport().get_texture().get_image()
-	i.save_png(PHO_PATH)
+	# the folder does not exist in a fresh install, and save_png would fail silently
+	DirAccess.make_dir_recursive_absolute(PHO_PATH.get_base_dir())
+	var err := i.save_png(PHO_PATH)
+	if err != OK:
+		push_error("Could not save the photo: %s" % error_string(err))

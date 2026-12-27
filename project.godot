@@ -25,6 +25,7 @@ SaveGame="*uid://bj6s3c8j2j4w3"
 Settings="*uid://sl3o3lehl1q"
 Net="*res://coop/net.gd"
 Touch="*res://mobile/touch.gd"
+Quality="*res://mobile/quality.gd"
 
 [display]
 

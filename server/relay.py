@@ -10,6 +10,7 @@ ngrok tunnel is enough for browser, Android and PC players.
     python relay.py --web ../build/web    # relay + browser version
 """
 import argparse
+import gzip
 import json
 import random
 import time
@@ -152,6 +153,16 @@ async def websocket_handler(request: web.Request):
     return ws
 
 
+def precompress(root: Path):
+    """aiohttp sends file.gz instead of file to browsers that accept gzip."""
+    for path in root.iterdir():
+        if path.suffix in (".wasm", ".pck", ".js"):
+            packed = path.with_name(path.name + ".gz")
+            if not packed.exists() or packed.stat().st_mtime < path.stat().st_mtime:
+                print("compressing", path.name)
+                packed.write_bytes(gzip.compress(path.read_bytes(), 6))
+
+
 def build_app(web_dir: str | None) -> web.Application:
     app = web.Application()
     app.router.add_get("/ws", websocket_handler)
@@ -159,6 +170,7 @@ def build_app(web_dir: str | None) -> web.Application:
         {"ok": True, "rooms": len(rooms), "sent_mb": round(sent_bytes / 1e6, 2)}))
     if web_dir:
         root = Path(web_dir).resolve()
+        precompress(root)
 
         async def index(_request):
             return web.FileResponse(root / "index.html")
