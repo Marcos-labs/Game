@@ -23,11 +23,14 @@ Notifications="*uid://bco0wh20n2y6s"
 GameFiles="*uid://bftjddmhylqmg"
 SaveGame="*uid://bj6s3c8j2j4w3"
 Settings="*uid://sl3o3lehl1q"
+Net="*res://coop/net.gd"
+Touch="*res://mobile/touch.gd"
 
 [display]
 
 window/size/borderless=true
 window/stretch/mode="viewport"
+window/handheld/orientation=4
 
 [editor_plugins]
 
@@ -129,6 +132,7 @@ photo={
 
 rendering_device/driver.windows="d3d12"
 renderer/rendering_method="mobile"
+textures/vram_compression/import_etc2_astc=true
 
 [shader_globals]
 

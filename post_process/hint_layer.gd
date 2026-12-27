@@ -39,4 +39,4 @@ func _rebuild() -> void:
 		for h in active_sources[s_id]:
 			var row := ROW_SCENE.instantiate()
 			hint_box.add_child(row)
-			row.setup(icons.get(h[0], null), h[1])
+			row.setup(null if Touch.active else icons.get(h[0], null), h[1])

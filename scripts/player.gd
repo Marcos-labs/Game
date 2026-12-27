@@ -24,7 +24,7 @@ var is_sitting := false
 var is_focused := false
 
 func _ready() -> void:
-	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+	if not Touch.active: Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	add_to_group("player")
 	camera_base_y = camera.position.y
 
@@ -57,6 +57,7 @@ func _input(event): _handle_look_input(event)
 
 func _handle_look_input(event):
 	if is_sitting: return
+	if Touch.active and event is InputEventMouseMotion and event.device == InputEvent.DEVICE_ID_EMULATION: return
 	if event is InputEventMouseMotion:
 		if _is_holding_object() and Input.is_action_pressed("rotate"):
 			get_tree().call_group("object_holder", "rotate_held_object", event.relative)
@@ -66,7 +67,7 @@ func _handle_look_input(event):
 			target_pivot_x = clamp(target_pivot_x, deg_to_rad(-80), deg_to_rad(80))
 	if Input.is_action_pressed("escape"):
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
-	elif Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT) and not is_focused:
+	elif Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT) and not is_focused and not Touch.active:
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
 func _is_holding_object() -> bool:
@@ -101,7 +102,7 @@ func look_at_target(target: Node3D) -> void:
 
 func stop_focusing() -> void:
 	is_focused = false
-	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+	if not Touch.active: Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
 func _handle_footsteps(delta: float) -> void:
 	if is_sitting or is_focused: return

@@ -4,15 +4,16 @@ importer="texture"
 type="CompressedTexture2D"
 uid="uid://c2puo3jvbdul6"
 path.s3tc="res://.godot/imported/paint_alt.png-40e70fcd2c6fd623eeb465383558219d.s3tc.ctex"
+path.etc2="res://.godot/imported/paint_alt.png-40e70fcd2c6fd623eeb465383558219d.etc2.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc"],
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
 "vram_texture": true
 }
 
 [deps]
 
 source_file="res://assets/icons/icons_32x32 (1)/paint_alt.png"
-dest_files=["res://.godot/imported/paint_alt.png-40e70fcd2c6fd623eeb465383558219d.s3tc.ctex"]
+dest_files=["res://.godot/imported/paint_alt.png-40e70fcd2c6fd623eeb465383558219d.s3tc.ctex", "res://.godot/imported/paint_alt.png-40e70fcd2c6fd623eeb465383558219d.etc2.ctex"]
 
 [params]
 

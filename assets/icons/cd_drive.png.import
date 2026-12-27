@@ -4,15 +4,16 @@ importer="texture"
 type="CompressedTexture2D"
 uid="uid://dawb5024f6n4e"
 path.s3tc="res://.godot/imported/cd_drive.png-c8ab00947abf88fcd78c32451fffbbab.s3tc.ctex"
+path.etc2="res://.godot/imported/cd_drive.png-c8ab00947abf88fcd78c32451fffbbab.etc2.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc"],
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
 "vram_texture": true
 }
 
 [deps]
 
 source_file="res://assets/icons/cd_drive.png"
-dest_files=["res://.godot/imported/cd_drive.png-c8ab00947abf88fcd78c32451fffbbab.s3tc.ctex"]
+dest_files=["res://.godot/imported/cd_drive.png-c8ab00947abf88fcd78c32451fffbbab.s3tc.ctex", "res://.godot/imported/cd_drive.png-c8ab00947abf88fcd78c32451fffbbab.etc2.ctex"]
 
 [params]
 

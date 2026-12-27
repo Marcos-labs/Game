@@ -4,15 +4,16 @@ importer="texture"
 type="CompressedTexture2D"
 uid="uid://c6djb3h7bcd0m"
 path.s3tc="res://.godot/imported/world.png-1c01aaac0ea77f1852c80d2ca7562fa0.s3tc.ctex"
+path.etc2="res://.godot/imported/world.png-1c01aaac0ea77f1852c80d2ca7562fa0.etc2.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc"],
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
 "vram_texture": true
 }
 
 [deps]
 
 source_file="res://assets/icons/world.png"
-dest_files=["res://.godot/imported/world.png-1c01aaac0ea77f1852c80d2ca7562fa0.s3tc.ctex"]
+dest_files=["res://.godot/imported/world.png-1c01aaac0ea77f1852c80d2ca7562fa0.s3tc.ctex", "res://.godot/imported/world.png-1c01aaac0ea77f1852c80d2ca7562fa0.etc2.ctex"]
 
 [params]
 
