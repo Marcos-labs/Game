@@ -4,15 +4,16 @@ importer="texture"
 type="CompressedTexture2D"
 uid="uid://dl8rph4ht7srb"
 path.s3tc="res://.godot/imported/folder_closed.png-28f2eb37772867a4a46700c284804ba9.s3tc.ctex"
+path.etc2="res://.godot/imported/folder_closed.png-28f2eb37772867a4a46700c284804ba9.etc2.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc"],
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
 "vram_texture": true
 }
 
 [deps]
 
 source_file="res://assets/icons/folder_closed.png"
-dest_files=["res://.godot/imported/folder_closed.png-28f2eb37772867a4a46700c284804ba9.s3tc.ctex"]
+dest_files=["res://.godot/imported/folder_closed.png-28f2eb37772867a4a46700c284804ba9.s3tc.ctex", "res://.godot/imported/folder_closed.png-28f2eb37772867a4a46700c284804ba9.etc2.ctex"]
 
 [params]
 

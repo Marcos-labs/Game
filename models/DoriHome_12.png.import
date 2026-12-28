@@ -4,8 +4,9 @@ importer="texture"
 type="CompressedTexture2D"
 uid="uid://e5upookwe2fi"
 path.s3tc="res://.godot/imported/DoriHome_12.png-6ae80cafe470a7b7e620751ff38b3b76.s3tc.ctex"
+path.etc2="res://.godot/imported/DoriHome_12.png-6ae80cafe470a7b7e620751ff38b3b76.etc2.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc"],
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
 "vram_texture": true
 }
 generator_parameters={
@@ -15,7 +16,7 @@ generator_parameters={
 [deps]
 
 source_file="res://models/DoriHome_12.png"
-dest_files=["res://.godot/imported/DoriHome_12.png-6ae80cafe470a7b7e620751ff38b3b76.s3tc.ctex"]
+dest_files=["res://.godot/imported/DoriHome_12.png-6ae80cafe470a7b7e620751ff38b3b76.s3tc.ctex", "res://.godot/imported/DoriHome_12.png-6ae80cafe470a7b7e620751ff38b3b76.etc2.ctex"]
 
 [params]
 

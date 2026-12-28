@@ -4,15 +4,16 @@ importer="texture"
 type="CompressedTexture2D"
 uid="uid://isrrskyps8vu"
 path.s3tc="res://.godot/imported/discord.png-050142d0d05356031368e6950290f8aa.s3tc.ctex"
+path.etc2="res://.godot/imported/discord.png-050142d0d05356031368e6950290f8aa.etc2.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc"],
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
 "vram_texture": true
 }
 
 [deps]
 
 source_file="res://assets/icons/discord.png"
-dest_files=["res://.godot/imported/discord.png-050142d0d05356031368e6950290f8aa.s3tc.ctex"]
+dest_files=["res://.godot/imported/discord.png-050142d0d05356031368e6950290f8aa.s3tc.ctex", "res://.godot/imported/discord.png-050142d0d05356031368e6950290f8aa.etc2.ctex"]
 
 [params]
 

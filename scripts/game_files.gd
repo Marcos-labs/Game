@@ -6,6 +6,7 @@ const USER_DIR := "user://os_files/"
 func _ready() -> void:
 	if not DirAccess.dir_exists_absolute(USER_DIR):
 		_copy_tree(SOURCE_DIR, USER_DIR)
+	DirAccess.make_dir_recursive_absolute(USER_DIR + "photos")
 
 func _copy_tree(from: String, to: String) -> void:
 	DirAccess.make_dir_recursive_absolute(to)
@@ -32,6 +33,7 @@ func _copy_file(from: String, to: String) -> void:
 func reset() -> void:
 	_delete_tree(USER_DIR)
 	_copy_tree(SOURCE_DIR, USER_DIR)
+	DirAccess.make_dir_recursive_absolute(USER_DIR + "photos")
 
 func _delete_tree(path: String) -> void:
 	var dir := DirAccess.open(path)

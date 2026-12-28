@@ -19,6 +19,7 @@ signal any_key_pressed
 func _ready() -> void:
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	new_game_button.pressed.connect(_on_new_game)
+	_add_coop_button()
 	credits_button.pressed.connect(_on_credits)
 	quit_button.pressed.connect(_on_quit)
 	quit_button.visible = OS.get_name() != "Web"
@@ -45,6 +46,16 @@ func _ready() -> void:
 	else:
 		menu_buttons.visible = true
 		menu_buttons.modulate.a = 1.0
+
+func _add_coop_button() -> void:
+	var b := Button.new()
+	b.text = "Multiplayer (co-op)"
+	new_game_button.add_sibling(b)
+	b.pressed.connect(func(): get_tree().change_scene_to_file("res://coop/lobby.tscn"))
+	var g := Button.new()
+	g.text = "Graphics: " + Quality.LABELS[Quality.mode]
+	b.add_sibling(g)
+	g.pressed.connect(func(): g.text = "Graphics: " + Quality.cycle())
 
 func _input(event: InputEvent) -> void:
 	if (event is InputEventKey or event is InputEventMouseButton) and event.pressed:

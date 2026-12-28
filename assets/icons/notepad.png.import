@@ -4,15 +4,16 @@ importer="texture"
 type="CompressedTexture2D"
 uid="uid://bnyafnlrlaesk"
 path.s3tc="res://.godot/imported/notepad.png-4254408c136b269057badbce2be793ca.s3tc.ctex"
+path.etc2="res://.godot/imported/notepad.png-4254408c136b269057badbce2be793ca.etc2.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc"],
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
 "vram_texture": true
 }
 
 [deps]
 
 source_file="res://assets/icons/notepad.png"
-dest_files=["res://.godot/imported/notepad.png-4254408c136b269057badbce2be793ca.s3tc.ctex"]
+dest_files=["res://.godot/imported/notepad.png-4254408c136b269057badbce2be793ca.s3tc.ctex", "res://.godot/imported/notepad.png-4254408c136b269057badbce2be793ca.etc2.ctex"]
 
 [params]
 

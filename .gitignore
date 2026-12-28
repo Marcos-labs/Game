@@ -22,3 +22,7 @@ builds/
 .DS_Store
 Thumbs.db
 *.tmp
+
+build/
+__pycache__/
+server/.venv/
