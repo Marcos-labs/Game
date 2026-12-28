@@ -17,7 +17,7 @@ var _progress: float = 0.0
 var _target_ready: bool = false
 var _transitioning: bool = false
 var _fade_alpha: float = 0.0
-var _min_display_sec: float = 2.0
+var _min_display_sec: float = 0.6
 
 
 class LoadingSpinner extends Control:

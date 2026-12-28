@@ -39,6 +39,10 @@ var _anim_elapsed: float = 0.0
 var session_playtime_sec: float = 0.0
 var _heat_check_timer: float = 0.0
 var _near_stove_cached: bool = false
+# Saved position to stream first when launching from a save (INF = none)
+var _load_center: Vector3 = Vector3.INF
+var _prestreamed_chunk: Vector2i = Vector2i.ZERO
+var _has_prestreamed: bool = false
 
 
 func _ready() -> void:
@@ -48,6 +52,7 @@ func _ready() -> void:
 			world_seed = int(launch["seed"])
 		if launch.has("skip_cold_open"):
 			enable_cold_open = not bool(launch["skip_cold_open"])
+	_load_center = _peek_saved_position(launch)
 	build_world()
 	if not launch.is_empty():
 		var mode: String = String(launch.get("mode", "new"))
@@ -56,6 +61,21 @@ func _ready() -> void:
 		if (mode == "load" or mode == "continue") and slot_id != "":
 			var spath: String = SaveSlotManager.get_slot_path(slot_id)
 			load_world_snapshot(spath)
+
+
+# Reads the saved position before building, so terrain is generated once instead of
+# being built at the crash site, thrown away and rebuilt at the save point.
+func _peek_saved_position(launch: Dictionary) -> Vector3:
+	var slot_id := String(launch.get("slot_id", ""))
+	if not spawn_player or slot_id == "" or not String(launch.get("mode", "")) in ["load", "continue"]:
+		return Vector3.INF
+	var store := ChunkDeltaStore.new(world_seed, WorldBlueprint.WORLD_SIZE)
+	if not store.load_from_disk(SaveSlotManager.get_slot_path(slot_id)) or store.world_seed != world_seed:
+		return Vector3.INF
+	var pos: Array = store.player_state.get("world_pos", [])
+	if pos.size() < 3:
+		return Vector3.INF
+	return Vector3(float(pos[0]), 0.0, float(pos[2]))
 
 
 func build_world() -> Dictionary:
@@ -84,9 +104,16 @@ func build_world() -> Dictionary:
 	)
 	spawn_world.y = sampler.get_height(spawn_world.x, spawn_world.z) + 0.15
 
-	floating_origin.set_origin_to_world_pos(spawn_world)
-	chunk_streamer.setup(sampler, floating_origin, spawn_world)
-	var preload_stats: Dictionary = chunk_streamer.preload_initial_chunks(spawn_world)
+	var stream_center := spawn_world
+	_has_prestreamed = _load_center.is_finite()
+	if _has_prestreamed:
+		stream_center = Vector3(_load_center.x, sampler.get_height(_load_center.x, _load_center.z) + 0.25, _load_center.z)
+		_load_center = Vector3.INF
+
+	floating_origin.set_origin_to_world_pos(stream_center)
+	chunk_streamer.setup(sampler, floating_origin, stream_center)
+	var preload_stats: Dictionary = chunk_streamer.preload_initial_chunks(stream_center)
+	_prestreamed_chunk = floating_origin.world_to_chunk(stream_center)
 	last_preload_stats = preload_stats
 
 	if spawn_player:
@@ -115,9 +142,13 @@ func get_player_world_position() -> Vector3:
 func teleport_player_to_world(world_xz: Vector2) -> Vector3:
 	var wy: float = sampler.get_height(world_xz.x, world_xz.y) + 0.25
 	var target_world := Vector3(world_xz.x, wy, world_xz.y)
-	chunk_streamer.clear_all_chunks()
+	var reuse: bool = _has_prestreamed and floating_origin.world_to_chunk(target_world) == _prestreamed_chunk
+	_has_prestreamed = false
+	if not reuse:
+		chunk_streamer.clear_all_chunks()
 	floating_origin.set_origin_to_world_pos(target_world)
-	chunk_streamer.preload_initial_chunks(target_world)
+	if not reuse:
+		chunk_streamer.preload_initial_chunks(target_world)
 	if player != null:
 		var local_p: Vector3 = floating_origin.world_to_local(target_world)
 		player.global_position = local_p
@@ -167,14 +198,19 @@ func load_world_snapshot(path: String = "user://detour_world_delta.json") -> Dic
 			threats_system._blueprint = blueprint
 	session_playtime_sec = delta_store.playtime_sec
 	var ps: Dictionary = delta_store.player_state
+	# Runs before the teleport: completing the cold open moves the player to the van door.
+	# Its autosave listener is detached so a half-loaded state never overwrites the autosave.
+	if cold_open != null and (delta_store.cold_open_completed or not ps.is_empty()):
+		for link in cold_open.cold_open_finished.get_connections():
+			cold_open.cold_open_finished.disconnect(link["callable"])
+		delta_store.cold_open_completed = true
+		cold_open.force_complete_immediately()
 	if ps.has("world_pos") and (ps["world_pos"] as Array).size() >= 3:
 		var pa: Array = ps["world_pos"]
 		teleport_player_to_world(Vector2(float(pa[0]), float(pa[2])))
 		player.set_initial_heading(float(ps.get("yaw", 0.0)))
 	if inventory != null and not ps.is_empty():
 		inventory.apply_save_dict(ps)
-	if cold_open != null and (delta_store.cold_open_completed or (ps.has("world_pos") and not ps.is_empty())):
-		cold_open.force_complete_immediately()
 	var cs: Dictionary = delta_store.clock_state
 	if clock_weather != null and not cs.is_empty():
 		clock_weather.day_index = int(cs.get("day_index", 0))

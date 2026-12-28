@@ -22,6 +22,7 @@ TESTS=(
   "res://tests/integration/test_world_generation.gd"
   "res://tests/integration/test_save_load_roundtrip.gd"
   "res://tests/integration/test_player_world_interaction.gd"
+  "res://tests/integration/test_load_position.gd"
 )
 
 for t in "${TESTS[@]}"; do

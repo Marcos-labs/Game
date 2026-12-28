@@ -19,6 +19,13 @@ const RESOLUTION_PRESETS: Array = [
 
 const DISPLAY_MODES: Array = ["windowed", "borderless", "fullscreen"]
 const QUALITY_PRESETS: Array = ["low", "medium", "high", "ultra"]
+# Per-preset GPU memory and fill-rate budget
+const RENDER_BUDGETS: Dictionary = {
+	"low": {"shadow": 2048, "filter": RenderingServer.SHADOW_QUALITY_SOFT_LOW, "scale": 0.75, "fog": 64},
+	"medium": {"shadow": 4096, "filter": RenderingServer.SHADOW_QUALITY_SOFT_MEDIUM, "scale": 1.0, "fog": 64},
+	"high": {"shadow": 4096, "filter": RenderingServer.SHADOW_QUALITY_SOFT_HIGH, "scale": 1.0, "fog": 96},
+	"ultra": {"shadow": 8192, "filter": RenderingServer.SHADOW_QUALITY_SOFT_ULTRA, "scale": 1.0, "fog": 128},
+}
 const PERSPECTIVE_MODES: Array = ["remember", "first_person", "third_person"]
 
 static var _instance: GameSettingsService = null
@@ -229,6 +236,16 @@ func apply_graphics_to_world(world: Node) -> void:
 			"ultra":
 				vp.msaa_3d = Viewport.MSAA_4X
 				vp.use_taa = true
+
+	var budget: Dictionary = RENDER_BUDGETS.get(graphics_quality, RENDER_BUDGETS["high"])
+	RenderingServer.directional_shadow_atlas_set_size(int(budget["shadow"]), true)
+	RenderingServer.directional_soft_shadow_filter_set_quality(budget["filter"])
+	RenderingServer.positional_soft_shadow_filter_set_quality(budget["filter"])
+	RenderingServer.environment_set_volumetric_fog_volume_size(int(budget["fog"]), int(budget["fog"]))
+	if vp != null:
+		vp.positional_shadow_atlas_size = int(budget["shadow"])
+		vp.scaling_3d_mode = Viewport.SCALING_3D_MODE_FSR if float(budget["scale"]) < 1.0 else Viewport.SCALING_3D_MODE_BILINEAR
+		vp.scaling_3d_scale = float(budget["scale"])
 
 	var we := world.get_node_or_null("CascadeAtmosphere") as WorldEnvironment
 	var env: Environment = we.environment if we != null else null
