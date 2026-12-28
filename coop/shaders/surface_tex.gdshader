@@ -34,6 +34,6 @@ void fragment() {
 	vec3 wn = normalize(wnrm * max(n.z, 0.2) + (t * n.x + b * n.y * flip) * (1.0 - puddle));
 	NORMAL = normalize(mat3(VIEW_MATRIX) * wn);
 	ALBEDO = col * (1.0 - puddle * 0.5);
-	ROUGHNESS = mix(rough, 0.07, puddle);
+	ROUGHNESS = mix(rough, 0.28, puddle);
 	SPECULAR = 0.3 + puddle * 0.5;
 }

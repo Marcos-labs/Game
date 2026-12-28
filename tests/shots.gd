@@ -76,6 +76,21 @@ func _run() -> void:
 	await _wait(0.6)
 	await _shot("nido")
 	g.players[2].st = "free"
+	g.me.position = CoopLevel.cell_pos(Vector2i(14, 15))
+	g.me.yaw = -PI / 2
+	g.players[2].pos = CoopLevel.cell_pos(Vector2i(15, 15)) + Vector3(0, 0, 0.6)
+	g.players[2].yaw = PI / 2
+	g.players[3].st = "free"
+	g.players[3].pos = CoopLevel.cell_pos(Vector2i(16, 15)) + Vector3(0, 0, -0.8)
+	g.players[3].yaw = PI / 2
+	g.monster.position = CoopLevel.cell_pos(Vector2i(20, 14))
+	await _wait(1.2)
+	await _shot("amigos")
+	g.me.position = CoopLevel.cell_pos(Vector2i(38, 3))
+	g.me.yaw = -PI * 0.75
+	await _wait(0.8)
+	await _shot("dormitorio")
+	g.players[2].st = "free"
 	g.me.position = CoopLevel.cell_pos(Vector2i(17, 29))
 	g.me.yaw = PI - 0.25
 	g.players[2].pos = CoopLevel.cell_pos(Vector2i(16, 33))

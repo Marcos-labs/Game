@@ -88,6 +88,12 @@ const YARD := [
 const CRATES := ["crates_stacked", "box_stacked", "box_large", "barrel_large"]
 # decoration against walls: [cell, model, scale, turn]
 const DECOR := [
+	[Vector2i(43, 5), "bed", 1.0, 0.0], [Vector2i(38, 2), "bed", 1.0, 0.0], [Vector2i(43, 21), "bed", 1.0, 0.0],
+	[Vector2i(37, 10), "fridge", 1.0, 0.0], [Vector2i(39, 10), "table_long", 1.0, 0.0],
+	[Vector2i(40, 3), "rug", 1.0, 0.0], [Vector2i(40, 23), "rug", 1.0, 0.3], [Vector2i(17, 14), "rug", 1.0, 0.0],
+	[Vector2i(14, 13), "couch", 1.0, 0.0], [Vector2i(13, 14), "chair_A", 1.0, 1.4], [Vector2i(19, 17), "couch", 1.0, PI],
+	[Vector2i(21, 17), "cabinet_medium_decorated", 1.0, PI], [Vector2i(36, 6), "shelf_A_big", 1.0, PI / 2],
+	[Vector2i(44, 26), "shelf_A_big", 1.0, -PI / 2], [Vector2i(11, 12), "lamp_standing", 1.0, 0.8],
 	[Vector2i(27, 1), "shelf_B_large_decorated", 1.0, 0.0], [Vector2i(29, 3), "table_medium_long", 0.9, 0.3],
 	[Vector2i(29, 4), "chair_A", 1.0, 2.8], [Vector2i(32, 5), "cabinet_medium_decorated", 1.0, -PI / 2],
 	[Vector2i(11, 18), "couch", 0.8, PI / 2], [Vector2i(22, 12), "lamp_standing", 1.0, 0.0],
@@ -263,13 +269,9 @@ static func textured(name_: String, tile: float, tint: Color, wet := 0.0, rough 
 		m.set_shader_parameter(p[0], p[1])
 	return m
 
-## A downloaded model (CC0, KayKit) that stops being drawn when far away.
-func prop(name_: String, pos: Vector3, scale_: float, turn: float) -> Node3D:
-	var path_ := "res://assets/kaykit/props/%s.gltf" % name_
-	if not ResourceLoader.exists(path_):
-		path_ += ".glb"
-	var n: Node3D = load(path_).instantiate()
-	n.scale = Vector3.ONE * scale_
+## A piece of furniture or yard clutter that stops being drawn when far away.
+func prop(name_: String, pos: Vector3, _scale: float, turn: float) -> Node3D:
+	var n := CoopFurniture.build(name_)
 	n.position = pos
 	n.rotation.y = turn
 	add_child(n)
@@ -281,12 +283,12 @@ func prop(name_: String, pos: Vector3, scale_: float, turn: float) -> Node3D:
 	return n
 
 func _build_geometry() -> void:
-	var wall_mat := textured("wall_plaster_dirty", 3.2, Color(0.78, 0.74, 0.66))
+	var wall_mat := textured("wall_plaster_dirty", 3.2, Color(0.52, 0.49, 0.43))
 	wall_mat.set_shader_parameter("wain", load("res://assets/tex/wood_Color.jpg"))
 	wall_mat.set_shader_parameter("wain_height", 1.05)
-	var yard_wall := textured("wall_brick", 2.5, Color(0.7, 0.6, 0.55))
-	var floor_mat := textured("wood", 2.5, Color(0.75, 0.68, 0.62), 0.0, 0.55)
-	var yard_mat := textured("street_asphalt_wet", 3.0, Color(0.55, 0.62, 0.48), 0.9)
+	var yard_wall := textured("wall_brick", 2.5, Color(0.42, 0.36, 0.34))
+	var floor_mat := textured("wood", 2.5, Color(0.48, 0.43, 0.39), 0.0, 0.8)
+	var yard_mat := textured("street_asphalt_wet", 3.0, Color(0.42, 0.46, 0.38), 0.35)
 	var ceil_mat := textured("sidewalk_concrete", 4.0, Color(0.3, 0.28, 0.26))
 	# suelos propios por estancia
 	var tiles := textured("hospital_small_tiles", 1.6, Color(0.62, 0.66, 0.6), 0.25, 0.3)
@@ -313,8 +315,7 @@ func _build_geometry() -> void:
 		body.add_child(cs)
 		if c in PILLARS:
 			var k: int = absi(c.x * 7 + c.y * 3) % CRATES.size()
-			var fit: float = [1.1, 0.66, 1.5, 1.05][k]
-			prop(CRATES[k], cell_pos(c), fit, (c.x + c.y) % 4 * PI / 2)
+			prop(CRATES[k], cell_pos(c), 1.0, (c.x + c.y) % 4 * PI / 2)
 			continue
 		if c in yard_cells:
 			continue
@@ -351,10 +352,31 @@ func _build_geometry() -> void:
 		prop(e[1], cell_pos(e[0]), e[2], e[3])
 	for e in DECOR:
 		prop(e[1], cell_pos(e[0]), e[2], e[3])
-	# the city beyond the fence
-	for i in 8:
-		var b := prop(["building_A", "building_C", "building_E"][i % 3], Vector3(i * 12.0 - 2.0, 0.0, H * CELL + 7.0), 5.0 + (i % 3), PI)
-		b.scale.y *= 1.4
+	_hang_walls()
+	# dark houses beyond the trees, a few windows still lit
+	var brick := textured("wall_brick", 3.0, Color(0.25, 0.2, 0.2))
+	for i in 9:
+		var tall := 7.0 + (i * 5) % 6
+		var at := Vector3(i * 14.0 - 2.0, tall * 0.5, H * CELL + 9.0)
+		box(Vector3(10.0, tall, 6.0), at, brick, false)
+		if i % 2 == 0:
+			box(Vector3(0.9, 1.3, 0.1), at + Vector3(1.5 - i % 3, 0.5, -3.05), CoopProps.mat(Color(1.0, 0.7, 0.3), 1.4), false)
+
+## Family portraits and moonlit windows along the walls of every room.
+func _hang_walls() -> void:
+	for k in ROOMS:
+		if k in ["patio", "bosque", "nido", "calderas"]:
+			continue
+		var r: Rect2i = ROOMS[k]
+		for i in range(1, r.size.x, 2):
+			var c := Vector2i(r.position.x + i, r.position.y)
+			if solid.get(c + Vector2i.UP, true) and not solid.get(c, false):
+				var what := "window" if i % 4 == 1 else "painting"
+				prop(what, cell_pos(c, 1.7) - Vector3(0, 0, CELL * 0.5 - 0.04), 1.0, 0.0)
+		for i in range(1, r.size.y, 3):
+			var c := Vector2i(r.position.x, r.position.y + i)
+			if solid.get(c + Vector2i.LEFT, true) and not solid.get(c, false):
+				prop("painting", cell_pos(c, 1.7) - Vector3(CELL * 0.5 - 0.04, 0, 0), 1.0, PI / 2)
 
 func _touches_floor(c: Vector2i) -> bool:
 	for dx in range(-1, 2):
@@ -383,8 +405,9 @@ func _build_lamps() -> void:
 		var street := prop("streetlight", cell_pos(cell), 4.5, 0.0)
 		var sl := OmniLight3D.new()
 		sl.position = street.position + Vector3(0, 4.4, 0)
-		sl.omni_range = 18.0
-		sl.light_energy = 3.0
+		sl.omni_range = 16.0
+		sl.light_specular = 0.15
+		sl.light_energy = 1.8
 		sl.light_color = Color(0.55, 0.68, 1.0)
 		sl.distance_fade_enabled = true
 		sl.distance_fade_begin = 32.0
@@ -394,9 +417,10 @@ func _build_lamps() -> void:
 	# moonlight over the whole yard
 	var moonlight := OmniLight3D.new()
 	moonlight.position = Vector3(W * CELL * 0.5, 14.0, 44.0 * CELL)
-	moonlight.omni_range = 70.0
+	moonlight.omni_range = 42.0
+	moonlight.light_specular = 0.05
 	moonlight.omni_attenuation = 0.5
-	moonlight.light_energy = 1.1
+	moonlight.light_energy = 0.7
 	moonlight.light_color = Color(0.45, 0.55, 0.9)
 	moonlight.distance_fade_enabled = true
 	moonlight.distance_fade_begin = 55.0
@@ -413,7 +437,8 @@ func _build_lamps() -> void:
 			var l := OmniLight3D.new()
 			l.position = Vector3(s.x * CELL, WALL_H - 0.4, s.y * CELL)
 			l.omni_range = 10.0
-			l.light_energy = 1.1
+			l.light_energy = 0.75
+			l.light_specular = 0.15
 			l.light_color = Color(1.0, 0.25, 0.2) if name_ == "nido" else Color(1.0, 0.72, 0.45)
 			l.distance_fade_enabled = true
 			l.distance_fade_begin = 28.0
@@ -468,7 +493,7 @@ func _shaft(top: Vector3, height: float, color: Color) -> void:
 
 func set_power(on: bool) -> void:
 	for l in lamps:
-		l.light_energy = 1.9 if on else 1.1
+		l.light_energy = 1.35 if on else 0.75
 
 func _build_signs() -> void:
 	var names := {

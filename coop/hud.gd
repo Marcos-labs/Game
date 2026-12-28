@@ -181,7 +181,8 @@ func _process(delta: float) -> void:
 	progress.visible = false
 	banner.text = ""
 	status.text = ""
-	stamina.visible = p.st == "free" and game.me.stamina < 0.99
+	stamina.visible = p.st == "free"
+	stamina.modulate = Color(1.0, 0.35, 0.3) if game.me.tired else Color.WHITE
 	stamina.value = game.me.stamina
 
 	match p.st:
@@ -210,6 +211,8 @@ func _process(delta: float) -> void:
 				elif item.t == "clavadora":
 					extra = "  clavos %d" % item.n
 				status.text = "%s%s" % [str(item.t).to_upper(), extra]
+				if p.get("item2", -1) >= 0:
+					status.text += "   ·   bolsillo: %s" % str(game.items[p.item2].t).to_upper()
 			if it.get("k", "") == "cage":
 				progress.visible = true
 				progress.value = game.rescue.get(it.i, 0.0) / game.RESCUE_TIME

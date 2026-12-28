@@ -2,13 +2,12 @@ name: Release PC y Android
 
 on:
   push:
-    branches: [movil-multijugador]
-    paths: [.github/workflows/release.yml]
+    tags: ["v*"]
   workflow_dispatch:
     inputs:
       tag:
-        description: Version (ej. v1.0.1)
-        required: true
+        description: Version (vacio = la siguiente)
+        required: false
 
 permissions:
   contents: write
@@ -19,9 +18,17 @@ jobs:
     env:
       GODOT: "4.7-stable"
       TEMPLATES: "4.7.stable"
-      TAG: ${{ github.event.inputs.tag || 'v1.0.0' }}
+      TAG: ${{ github.event.inputs.tag || (github.ref_type == 'tag' && github.ref_name) || '' }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Numerar la version
+        run: |
+          if [ -z "$TAG" ]; then
+            last=$(git tag -l 'v*' --sort=-v:refname | head -1); last=${last:-v1.0.0}
+            echo "TAG=${last%.*}.$((${last##*.} + 1))" >> "$GITHUB_ENV"
+          fi
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -68,5 +75,5 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release create "$TAG" build/DAEMON.apk build/DAEMON-windows.zip \
-            --target "$GITHUB_SHA" --title "DAEMON $TAG" \
+            --target "$GITHUB_SHA" --generate-notes --title "DAEMON $TAG" \
             --notes "Android: instala DAEMON.apk. Windows: descomprime DAEMON-windows.zip y abre DAEMON.exe."

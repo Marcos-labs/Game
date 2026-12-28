@@ -1,12 +1,21 @@
 class_name CoopSounds
-## Tiny synthesised effects, so the co-op mode adds no heavy audio files.
+## Recorded effects from free libraries (see audio/lib/CREDITOS.md); the few
+## without a recording are synthesised.
 
 const RATE := 22050
 static var cache: Dictionary = {}
 
-static func get_sound(name: String) -> AudioStreamWAV:
+const FILES := {
+	"scream": "res://audio/lib/critter-1.ogg",
+	"boo": "res://audio/lib/voice-burble1.ogg",
+	"sting": "res://audio/freesound_community-breath-stinger1-96164.mp3",
+	"growl": "res://audio/lib/voice-weird1.ogg",
+	"thud": "res://audio/lib/step-stone-1.ogg",
+}
+
+static func get_sound(name: String) -> AudioStream:
 	if not cache.has(name):
-		cache[name] = _make(name)
+		cache[name] = load(FILES[name]) if FILES.has(name) else _make(name)
 	return cache[name]
 
 static func _make(name: String) -> AudioStreamWAV:

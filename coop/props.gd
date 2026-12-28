@@ -1,5 +1,5 @@
 class_name CoopProps
-## Low-poly items (primitives) and the animated friends.
+## Low-poly items (primitives) and the realistic friends.
 
 const COLORS := [Color(0.95, 0.75, 0.2), Color(0.25, 0.7, 0.95), Color(0.4, 0.85, 0.35), Color(0.9, 0.4, 0.8)]
 
@@ -73,35 +73,21 @@ static func item(type: String) -> Node3D:
 				part(n, _cyl(0.075, 0.075, 0.05), Color(0.7, 0.55, 0.2), Vector3(s, 0, 0), Vector3(0, 0, PI / 2))
 	return n
 
-const CHARS := ["Rogue_Hooded", "Mage", "Barbarian", "Rogue"]
-
-## A friend: animated CC0 character (KayKit). The model faces +Z, players face -Z.
+## A friend: a realistic, motion-captured person. The model faces +Z, players face -Z.
 static func avatar(index: int, player_name: String) -> Node3D:
 	var color: Color = COLORS[index % COLORS.size()]
 	var root := Node3D.new()
-	var body: Node3D = load("res://assets/kaykit/chars/%s.glb" % CHARS[index % CHARS.size()]).instantiate()
+	var body := CoopHumans.build(index)
 	body.name = "Body"
-	body.scale = Vector3.ONE * 0.72
 	body.rotation.y = PI
 	root.add_child(body)
-	# no fantasy weapons or hats in a warehouse
-	for slot in body.find_children("handslot*", "", true, false):
-		for c in slot.get_children():
-			c.free()
-	for mi in body.find_children("*", "MeshInstance3D", true, false):
-		if "Hat" in str(mi.name) or "Cape" in str(mi.name):
-			mi.free()
-	var anim := body.find_child("AnimationPlayer", true, false) as AnimationPlayer
-	for n in ["Idle", "Walking_A", "Running_A", "Sit_Floor_Idle", "Jump_Idle"]:
-		anim.get_animation(n).loop_mode = Animation.LOOP_LINEAR
-	anim.play("Idle")
 	var hand := Node3D.new()
 	hand.name = "Hand"
 	hand.position = Vector3(0.3, 0.9, -0.35)
 	root.add_child(hand)
 	var glow := OmniLight3D.new()
 	glow.light_color = color
-	glow.light_energy = 0.5
+	glow.light_energy = 0.3
 	glow.omni_range = 2.2
 	glow.position.y = 1.6
 	root.add_child(glow)
@@ -114,6 +100,6 @@ static func avatar(index: int, player_name: String) -> Node3D:
 	tag.modulate = color
 	tag.outline_size = 12
 	tag.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-	tag.position.y = 2.05
+	tag.position.y = 2.0
 	root.add_child(tag)
 	return root

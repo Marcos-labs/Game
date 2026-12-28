@@ -117,7 +117,7 @@ func _ready() -> void:
 		var spawn := CoopLevel.cell_pos(SPAWNS[index % 4])
 		players[id] = {
 			"name": Net.players[id], "color": index, "st": "free", "pos": spawn, "yaw": 0.0,
-			"pitch": 0.0, "light": false, "hidden": -1, "seen_hiding": false, "item": -1,
+			"pitch": 0.0, "light": false, "crouch": false, "item2": -1, "hidden": -1, "seen_hiding": false, "item": -1,
 			"timer": 0.0, "struggle": 0.0, "safe": 0.0, "cage": -1, "battery": 100.0,
 			"cool": 0.0, "beam": 0.0, "epoch": 0, "by": 0,
 		}
@@ -175,18 +175,18 @@ func _build_environment() -> void:
 	env.sky = Sky.new()
 	env.sky.sky_material = sky
 	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
-	env.tonemap_exposure = 1.15
+	env.tonemap_exposure = 0.95
 	if not Quality.is_low():
 		env.glow_enabled = true
 		env.glow_intensity = 0.7
-		env.glow_bloom = 0.05
+		env.glow_bloom = 0.0
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	env.ambient_light_color = Color(0.33, 0.35, 0.48)
 	# the browser renderer comes out darker than the phone one
-	env.ambient_light_energy = 1.4 if OS.has_feature("web") else 0.9
+	env.ambient_light_energy = 0.8 if OS.has_feature("web") else 0.45
 	env.fog_enabled = true
 	env.fog_light_color = Color(0.015, 0.01, 0.02)
-	env.fog_density = 0.035
+	env.fog_density = 0.045
 	var moon := MeshInstance3D.new()
 	moon.mesh = CoopProps._ball(5.0)
 	moon.material_override = CoopProps.mat(Color(0.75, 0.82, 1.0), 1.6)
@@ -461,6 +461,11 @@ func _host_act(id: int, d: Dictionary) -> void:
 			_host_hold(id, p, clampf(float(d.get("dt", 0.0)), 0.0, 0.2))
 		"use":
 			_host_use(id, p)
+		"swap":
+			if p.st == "free":
+				var other: int = p.item2
+				p.item2 = p.item
+				p.item = other
 		"drop":
 			if p.st == "free":
 				_drop(id)
@@ -493,6 +498,10 @@ func _host_interact(id: int, p: Dictionary) -> void:
 			notes_read[it.i] = true
 			emit_event({"e": "note", "i": it.i, "id": id})
 		"item":
+			# a free pocket keeps what was in your hand
+			if p.item >= 0 and p.item2 < 0:
+				p.item2 = p.item
+				p.item = -1
 			_drop(id)
 			items[it.i].holder = id
 			p.item = it.i
@@ -525,7 +534,7 @@ func _host_interact(id: int, p: Dictionary) -> void:
 			emit_event({"e": "locker", "id": id, "i": p.hidden, "exit": it.i})
 		"exit":
 			p.st = "out"
-			_drop(id)
+			_drop_all(id)
 			emit_event({"e": "msg", "t": "¡%s ha escapado!" % p.name})
 
 func _host_hold(id: int, p: Dictionary, dt: float) -> void:
@@ -559,7 +568,7 @@ func _copy_grab(id: int, p: Dictionary) -> void:
 		if o.st == "free" and o.hidden < 0 and o.safe <= 0.0 and _flat(p.pos, o.pos) < 1.7 \
 				and level.line_of_sight(p.pos, o.pos):
 			p.cool = 14.0
-			_drop(other)
+			_drop_all(other)
 			emit_event({"e": "grabbed", "id": other, "by": 0})
 			cage_player(other, free_cage())
 			emit_event({"e": "msg", "t": "La copia de %s ha entregado a %s." % [p.name, o.name]})
@@ -623,6 +632,13 @@ func _host_use(id: int, p: Dictionary) -> void:
 			it["armed"] = 1.0
 			emit_event({"e": "msg", "t": "%s ha dejado un plátano estratégico." % p.name})
 
+func _drop_all(id: int) -> void:
+	_drop(id)
+	var p: Dictionary = players[id]
+	p.item = p.item2
+	p.item2 = -1
+	_drop(id)
+
 func _drop(id: int) -> void:
 	var p: Dictionary = players[id]
 	if p.item < 0:
@@ -638,7 +654,7 @@ func grab(id: int, by := 0) -> void:
 	p.by = by
 	p.hidden = -1
 	p.struggle = 0.0
-	_drop(id)
+	_drop_all(id)
 	emit_event({"e": "grabbed", "id": id, "by": by})
 
 func release(id: int) -> void:
@@ -781,7 +797,7 @@ func _snapshot() -> Dictionary:
 	var ps := {}
 	for id in players:
 		var p: Dictionary = players[id]
-		ps[str(id)] = [p.st, p.item, p.hidden, snappedf(p.timer, 0.1), p.struggle, int(p.battery), p.cage, p.by]
+		ps[str(id)] = [p.st, p.item, p.hidden, snappedf(p.timer, 0.1), p.struggle, int(p.battery), p.cage, p.by, p.item2, p.get("crouch", false)]
 	var its := []
 	for it in items:
 		its.append([it.holder, _v(it.pos), it.n, 1 if it.gone > 0.0 else 0])
@@ -830,6 +846,9 @@ func _apply_snapshot(s: Dictionary) -> void:
 		p.battery = a[5]
 		p.cage = int(a[6])
 		p.by = int(a[7])
+		p.item2 = int(a[8])
+		if id != my_id:
+			p.crouch = a[9]
 	var its: Array = s.get("i", [])
 	for i in mini(items.size(), its.size()):
 		items[i].holder = int(its[i][0])
@@ -865,6 +884,7 @@ func _on_message(from: int, d: Dictionary) -> void:
 				p.yaw = d.y
 				p.pitch = d.x
 				p.light = d.l
+				p.crouch = d.get("c", false)
 		"act":
 			if is_host:
 				_host_act(from, d)
@@ -884,7 +904,7 @@ func _on_left(left_id: int) -> void:
 			if m.target == left_id:
 				m.target = 0
 				m.state = "patrol"
-		_drop(left_id)
+		_drop_all(left_id)
 	players.erase(left_id)
 	if avatars.has(left_id):
 		avatars[left_id].queue_free()
@@ -1061,6 +1081,7 @@ func _physics_process(delta: float) -> void:
 		mine.yaw = me.yaw
 		mine.pitch = me.pitch
 		mine.light = me.light_on
+		mine.crouch = me.crouched
 		_host_step(delta)
 		snap_t -= delta
 		if snap_t <= 0.0:
@@ -1073,7 +1094,7 @@ func _physics_process(delta: float) -> void:
 	if send_t <= 0.0:
 		send_t = SEND_RATE
 		var msg := {"k": "pos", "p": _v(me.position), "y": snappedf(me.yaw, 0.01),
-			"x": snappedf(me.pitch, 0.01), "l": me.light_on, "e": players[my_id].epoch if players.has(my_id) else 0}
+			"x": snappedf(me.pitch, 0.01), "l": me.light_on, "c": me.crouched, "e": players[my_id].epoch if players.has(my_id) else 0}
 		var text := JSON.stringify(msg)
 		idle_t -= SEND_RATE
 		if text != last_pos_msg or idle_t <= 0.0:
@@ -1143,17 +1164,18 @@ func _update_avatars(delta: float) -> void:
 		var moved: float = _flat(a.position, target)
 		a.position = a.position.lerp(target, minf(delta * 12.0, 1.0)) if moved < 5.0 else target
 		a.rotation.y = lerp_angle(a.rotation.y, p.yaw, minf(delta * 12.0, 1.0))
-		var clip := "Idle"
+		a.get_node("Body").rotation.x = -PI / 2 if p.st == "dead" else 0.0
+		var clip := "crouch" if p.get("crouch", false) else "idle"
 		if p.st == "grabbed":
-			clip = "Jump_Idle"
+			clip = "run"
 		elif p.st == "caged":
-			clip = "Sit_Floor_Idle"
+			clip = "sit"
 		elif p.st == "dead":
-			clip = "Death_A"
+			clip = "idle"
 		elif moved > 0.25:
-			clip = "Running_A"
+			clip = "run"
 		elif moved > 0.03:
-			clip = "Walking_A"
+			clip = "walk"
 		var anim := a.get_node("Body").find_child("AnimationPlayer", true, false) as AnimationPlayer
 		if a.get_meta("clip", "") != clip:
 			a.set_meta("clip", clip)

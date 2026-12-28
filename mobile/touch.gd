@@ -23,6 +23,8 @@ func _enter_tree() -> void:
 	_add_action("c_drop", 0, KEY_Q)
 	_add_action("c_light", MOUSE_BUTTON_RIGHT, KEY_F)
 	_add_action("c_ping", 0, KEY_G)
+	_add_action("c_crouch", 0, KEY_C)
+	_add_action("c_swap", 0, KEY_R)
 
 func _add_action(action: String, mouse: int, key: int) -> void:
 	if InputMap.has_action(action):
@@ -95,6 +97,8 @@ func _layout() -> void:
 			add.call("light", "LUZ", "c_light", s.x - 220, s.y - 215, 44.0)
 			add.call("drop", "SOLTAR", "c_drop", s.x - 370, s.y - 60, 40.0)
 			add.call("ping", "GRITAR", "c_ping", s.x - 70, 70, 46.0)
+			add.call("crouch", "AGACHAR", "c_crouch", s.x - 90, s.y - 390, 40.0)
+			add.call("swap", "CAMBIAR", "c_swap", s.x - 200, s.y - 330, 36.0)
 	buttons = list
 
 func _process(_delta: float) -> void:

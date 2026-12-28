@@ -94,7 +94,16 @@ una clave propia y guardarla como secreto del repositorio.
 - **Más copias con IA** salen de la impresora al avanzar y con cada amigo perdido (máximo 3 monstruos).
 - **Patio** exterior con la salida, y **5 hojas del diario de Jake** repartidas: cada una acelera el apagado de la impresora.
 
-Modelos 3D de personajes y objetos: KayKit (Kay Lousberg), licencia CC0 (`assets/kaykit/LICENSE.txt`).
+## Créditos de recursos
+- Personas y animaciones: Microsoft Rocketbox, licencia MIT (`assets/humans/LICENSE.md`).
+- Muebles y farolas: Khronos glTF Sample Assets (CC0 / CC-BY 4.0, ver `assets/furniture/*.LICENSE.md`).
+- Texturas: ambientCG, CC0. Sonidos: ver `audio/lib/CREDITOS.md`.
+
+Controles nuevos: **C** agacharse (menos ruido, te ven a la mitad de distancia), **R** cambiar de bolsillo.
+
+## Publicar una versión (APK y Windows)
+GitHub → Actions → **Release PC y Android** → *Run workflow* → rama `main`. La versión se numera sola.
+La release solo incluye lo que ya está en la rama elegida en ese momento.
 
 ## Actualizar el VPS
-    cd <carpeta del repo> && git pull && bash server/instalar.sh
+    cd <carpeta del repo> && git checkout main && git pull && bash server/instalar.sh

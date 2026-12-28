@@ -96,6 +96,35 @@ var stuck_at := Vector3.ZERO
 var carry_t := 0.0
 var lure_wait := 0.0
 
+var step_dist := 0.0
+var breath_t := 2.0
+var steps_fx: AudioStreamPlayer3D
+var voice_fx: AudioStreamPlayer3D
+
+## Heavy steps and wet breathing: you hear it before you see it.
+func _noises(delta: float, moved: float) -> void:
+	if not steps_fx:
+		steps_fx = AudioStreamPlayer3D.new()
+		steps_fx.stream = CoopSounds.get_sound("thud")
+		steps_fx.unit_size = 5.0
+		steps_fx.max_distance = 28.0
+		add_child(steps_fx)
+		voice_fx = AudioStreamPlayer3D.new()
+		voice_fx.stream = CoopSounds.get_sound("growl")
+		voice_fx.unit_size = 3.0
+		voice_fx.max_distance = 22.0
+		add_child(voice_fx)
+	step_dist += moved * delta
+	if step_dist > 0.9 and state != "dormant":
+		step_dist = 0.0
+		steps_fx.pitch_scale = randf_range(0.45, 0.6)
+		steps_fx.play()
+	breath_t -= delta
+	if breath_t <= 0.0 and state != "dormant":
+		breath_t = randf_range(1.6, 3.0) if state == "chase" else randf_range(5.0, 11.0)
+		voice_fx.pitch_scale = randf_range(0.35, 0.55)
+		voice_fx.play()
+
 func think(delta: float) -> void:
 	resist = maxf(resist - delta, 0.0)
 	lure_wait = maxf(lure_wait - delta, 0.0)
@@ -165,6 +194,8 @@ func can_see(pid: int) -> bool:
 	to.y = 0
 	var d := to.length()
 	var reach := SIGHT * (1.25 if p.light else 1.0)
+	if p.get("crouch", false) and not p.light:
+		reach *= 0.5
 	if d > reach:
 		return false
 	if d > 2.0 and forward().angle_to(to) > deg_to_rad(65):
@@ -387,6 +418,7 @@ func animate(delta: float) -> void:
 	last_pos = position
 	moved = minf(moved, 5.0)
 	walk_t += delta * (2.0 + moved * 2.4)
+	_noises(delta, moved)
 	rotation.y = yaw
 	twitch_t -= delta
 	if twitch_t <= 0.0:

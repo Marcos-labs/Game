@@ -10,6 +10,9 @@ var yaw := 0.0
 var pitch := 0.0
 var light_on := false
 var stamina := 1.0
+var crouched := false
+var breath: AudioStreamPlayer
+var eye := EYE
 var tired := false
 var locker := -1
 var locker_cell := Vector2i.ZERO
@@ -51,16 +54,23 @@ func _ready() -> void:
 	camera.add_child(hand)
 	flashlight = SpotLight3D.new()
 	flashlight.spot_range = 14.0
+	flashlight.spot_attenuation = 1.6
+	flashlight.spot_angle_attenuation = 1.8
 	flashlight.spot_angle = 27.0
-	flashlight.light_energy = 4.0
+	flashlight.light_energy = 1.0
 	flashlight.light_color = Color(1.0, 0.95, 0.8)
 	flashlight.visible = false
 	camera.add_child(flashlight)
 	phone = OmniLight3D.new()
 	phone.omni_range = 5.0
-	phone.light_energy = 0.45
+	phone.light_energy = 0.3
 	phone.light_color = Color(0.7, 0.8, 1.0)
 	camera.add_child(phone)
+	flashlight.shadow_enabled = not Quality.is_low()
+	breath = AudioStreamPlayer.new()
+	breath.stream = load("res://audio/freesound_community-breath-stinger1-96164.mp3")
+	breath.volume_db = -10.0
+	add_child(breath)
 	step = AudioStreamPlayer.new()
 	step.volume_db = -12.0
 	add_child(step)
@@ -135,6 +145,10 @@ func _physics_process(delta: float) -> void:
 			game.act({"a": "struggle"})
 		else:
 			game.act({"a": "use"})
+	if Input.is_action_just_pressed("c_swap"):
+		game.act({"a": "swap"})
+	if Input.is_action_just_pressed("c_crouch"):
+		crouched = not crouched
 	if Input.is_action_just_pressed("c_drop"):
 		game.act({"a": "drop"})
 	if Input.is_action_pressed("interact") and st == "free" and game.interaction(game.my_id).get("hold", false):
@@ -153,16 +167,24 @@ func _move(delta: float, st: String) -> void:
 	var direction := Basis(Vector3.UP, yaw) * Vector3(input.x, 0, input.y)
 	var wants_run := Input.is_action_pressed("c_sprint") or (Touch.active and input.length() > 0.95)
 	var running := wants_run and not tired and input.length() > 0.1
+	if running:
+		crouched = false
 	if running and st == "free":
-		stamina = maxf(stamina - delta / 12.0, 0.0)
+		stamina = maxf(stamina - delta / 22.0, 0.0)
 		tired = stamina <= 0.0
 	else:
-		stamina = minf(stamina + delta / 4.5, 1.0)
-		if stamina > 0.2:
+		# standing still gets your breath back fastest
+		var rest := 2.0 if input.length() < 0.1 else (2.5 if crouched else 3.5)
+		stamina = minf(stamina + delta / rest, 1.0)
+		if stamina > 0.15:
 			tired = false
 	var speed := RUN if running else WALK
 	if st == "copy":
 		speed = 3.7
+	if crouched and st == "free":
+		speed = 1.5
+	if tired and not breath.playing:
+		breath.play()
 	velocity.x = direction.x * speed
 	velocity.z = direction.z * speed
 	velocity.y = 0.0 if is_on_floor() else velocity.y - 9.8 * delta
@@ -172,7 +194,7 @@ func _move(delta: float, st: String) -> void:
 	var moving := Vector2(velocity.x, velocity.z).length() > 0.5
 	if moving:
 		bob += delta * (12.0 if running else 8.0)
-		if sin(bob) < -0.9 and not step.playing and st == "free":
+		if sin(bob) < -0.9 and not step.playing and st == "free" and not crouched:
 			step.stream = steps.pick_random()
 			step.pitch_scale = randf_range(0.9, 1.1)
 			step.play()
@@ -204,12 +226,13 @@ func _process(delta: float) -> void:
 	var has_light := held == "linterna" and float(p.battery) > 0.0
 	flashlight.visible = light_on and has_light and st == "free" and locker < 0
 	phone.visible = st != "out"
-	phone.light_energy = 1.0 if light_on and not has_light else 0.35
+	phone.light_energy = 0.6 if light_on and not has_light else 0.2
 
 	camera.top_level = false
 	camera.position = Vector3(0, sin(bob) * 0.035, 0)
 	camera.rotation = Vector3.ZERO
-	head.position = Vector3(0, EYE, 0)
+	eye = lerpf(eye, EYE - 0.65 if crouched and st == "free" and locker < 0 else EYE, minf(delta * 10.0, 1.0))
+	head.position = Vector3(0, eye, 0)
 	head.rotation = Vector3(pitch, 0, 0)
 	rotation.y = yaw
 
