@@ -229,7 +229,10 @@ func _process(delta: float) -> void:
 	phone.light_energy = 0.6 if light_on and not has_light else 0.2
 
 	camera.top_level = false
-	camera.position = Vector3(0, sin(bob) * 0.035, 0)
+	# fear: the view widens and trembles when it is close
+	var fear := clampf(1.0 - position.distance_to(game.nearest_monster(position).position) / 9.0, 0.0, 1.0) if st in ["free", "grabbed"] else 0.0
+	camera.fov = lerpf(camera.fov, 78.0 + fear * 9.0 + (5.0 if velocity.length() > 4.0 else 0.0), minf(delta * 5.0, 1.0))
+	camera.position = Vector3(randf_range(-1, 1) * fear * 0.012, sin(bob) * 0.035 + randf_range(-1, 1) * fear * 0.012, 0)
 	camera.rotation = Vector3.ZERO
 	eye = lerpf(eye, EYE - 0.65 if crouched and st == "free" and locker < 0 else EYE, minf(delta * 10.0, 1.0))
 	head.position = Vector3(0, eye, 0)

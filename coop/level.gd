@@ -109,6 +109,19 @@ var astar := AStarGrid2D.new()
 var gate_nodes: Array[Node3D] = []
 var lamps: Array[OmniLight3D] = []
 var gates_closed := false
+var sky_light: OmniLight3D
+var storm_t := 9.0
+
+## Lightning over the yard: two quick flashes now and then.
+func _process(delta: float) -> void:
+	if not sky_light:
+		return
+	storm_t -= delta
+	if storm_t <= 0.0:
+		storm_t = randf_range(9.0, 26.0)
+		var tw := create_tween()
+		for e in [5.0, 0.7, 3.5, 0.7]:
+			tw.tween_property(sky_light, "light_energy", e, 0.07)
 
 func _ready() -> void:
 	_carve()
@@ -117,6 +130,7 @@ func _ready() -> void:
 	_build_gates()
 	_build_lamps()
 	_build_signs()
+	CoopDressing.build(self)
 
 func _carve() -> void:
 	for x in W:
@@ -407,7 +421,7 @@ func _build_lamps() -> void:
 		sl.position = street.position + Vector3(0, 4.4, 0)
 		sl.omni_range = 16.0
 		sl.light_specular = 0.15
-		sl.light_energy = 1.8
+		sl.light_energy = 1.3
 		sl.light_color = Color(0.55, 0.68, 1.0)
 		sl.distance_fade_enabled = true
 		sl.distance_fade_begin = 32.0
@@ -422,6 +436,7 @@ func _build_lamps() -> void:
 	moonlight.omni_attenuation = 0.5
 	moonlight.light_energy = 0.7
 	moonlight.light_color = Color(0.45, 0.55, 0.9)
+	sky_light = moonlight
 	moonlight.distance_fade_enabled = true
 	moonlight.distance_fade_begin = 55.0
 	add_child(moonlight)
@@ -446,6 +461,7 @@ func _build_lamps() -> void:
 			add_child(l)
 			lamps.append(l)
 			_shaft(l.position, WALL_H - 0.4, l.light_color)
+			CoopDressing.fitting(self, l.position, l.light_color)
 
 func _build_rain() -> void:
 	var drop := QuadMesh.new()

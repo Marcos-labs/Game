@@ -15,7 +15,6 @@ const SNAP_RATE := 1.0 / 10.0
 const WAKE_DELAY := 20.0
 const CAGE_TIME := 55.0
 const GHOST_TIME := 12.0      # dead before being printed again as a copy
-const MAX_BOTS := 3           # the Sentinel plus printed helpers
 const NOTES := [
 	[Vector2i(3, 3), "Diario de Jake, día 3: «Imprimí una mano para probar. Me saludó.»"],
 	[Vector2i(30, 3), "Día 11: «Nadie contesta los mensajes. El otro Jake sí. Escucha muy bien.»"],
@@ -28,7 +27,6 @@ const NOTES := [
 	[Vector2i(39, 50), "Cinta de Jake: «Enterré el primero aquí. Esta mañana la tumba estaba abierta por dentro.»"],
 ]
 const RESCUE_TIME := 3.0
-const PRINTER_TIME := 24.0
 const LEVER_WINDOW := 6.0
 const STRUGGLE_NEEDED := 30.0
 
@@ -66,6 +64,7 @@ var phase := 0
 var fuses_in := 0
 var fuses_held := 0
 var printed := 0.0
+var printer_time := 24.0
 var levers := [0.0, 0.0]       # seconds left that each lever stays down
 var lockdown := 0.0
 var next_lockdown := 70.0
@@ -106,6 +105,7 @@ func _ready() -> void:
 
 	monster = _spawn_monster("main", CoopLevel.cell_pos(Vector2i(17, 4)))
 	monster.timer = WAKE_DELAY
+	printer_time = 8.0 + 4.0 * Net.players.size()
 	# a pair has it harder than a group of four
 	monster.pace = [0.9, 0.9, 0.9, 0.95, 1.0][clampi(Net.players.size(), 0, 4)]
 	_place_notes()
@@ -251,6 +251,9 @@ func _place_objectives() -> void:
 
 	printer_pos = CoopLevel.cell_pos(Vector2i(17, 2)) + Vector3(-1.25, 0, 0)
 	level.box(Vector3(2.6, 0.8, 1.6), printer_pos + Vector3(0, 0.4, 0), metal)
+	# routes go around the printer's table, not through it
+	for x in [16, 17]:
+		level.astar.set_point_solid(Vector2i(x, 2), true)
 	var printer := PRINTER.instantiate()
 	printer.scale = Vector3.ONE * 2.6
 	printer.position = printer_pos + Vector3(0, 1.3, 0)
@@ -308,7 +311,8 @@ func _spawn_monster(kind: String, pos: Vector3):
 
 ## Host: the printer spits out another helper.
 func add_bot() -> void:
-	if monsters.size() >= MAX_BOTS:
+	# a pair faces two at most, a group of four three
+	if monsters.size() >= 1 + maxi(players.size() / 2, 1):
 		return
 	var m = _spawn_monster("copy", CoopLevel.cell_pos(Vector2i(17, 4)))
 	m.state = "dormant"
@@ -554,7 +558,7 @@ func _host_hold(id: int, p: Dictionary, dt: float) -> void:
 			noise_t = 2.0
 			hear_all(printer_pos, 22.0)
 			emit_event({"e": "sound", "s": "alarm", "pos": _v(printer_pos), "db": -4})
-		if printed >= PRINTER_TIME:
+		if printed >= printer_time:
 			_next_phase(3)
 
 ## A human copy catches a friend: straight to the print queue.
@@ -685,7 +689,7 @@ func _next_phase(n: int) -> void:
 	for m in monsters:
 		m.rage = [1.0, 1.04, 1.08, 1.14][n]
 	emit_event({"e": "phase", "n": n})
-	if n == 2 or n == 3:
+	if n == 3:
 		add_bot()
 	if n < 3:
 		_start_lockdown()
@@ -1139,7 +1143,7 @@ func _update_world(delta: float) -> void:
 		var down: bool = levers[i] > 0.0 or phase >= 2
 		lever_handles[i].rotation.x = lerpf(lever_handles[i].rotation.x, 0.9 if down else -0.7, delta * 10.0)
 	if phase == 2:
-		printer_label.text = "APAGANDO %d%%" % int(printed / PRINTER_TIME * 100.0)
+		printer_label.text = "APAGANDO %d%%" % int(printed / printer_time * 100.0)
 	elif phase == 3:
 		printer_label.text = "ERROR: SIN AMIGOS"
 	if phase == 3:

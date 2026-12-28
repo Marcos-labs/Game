@@ -13,6 +13,7 @@ var stamina: ProgressBar
 var team: Label
 var tint: ColorRect
 var scare: Control
+var marker: Label
 var end_box: VBoxContainer
 var lines: Array = []   # [text, seconds left]
 
@@ -48,6 +49,12 @@ func _ready() -> void:
 
 	progress = _bar(Control.PRESET_CENTER, Vector2(-160, 95), Vector2(320, 16), Color(0.3, 0.9, 0.5))
 	stamina = _bar(Control.PRESET_CENTER_BOTTOM, Vector2(-110, -26), Vector2(220, 8), Color(0.9, 0.9, 0.9, 0.7))
+	marker = Label.new()
+	marker.add_theme_font_override("font", font)
+	marker.add_theme_font_size_override("font_size", 30)
+	marker.add_theme_constant_override("outline_size", 6)
+	marker.add_theme_color_override("font_outline_color", Color.BLACK)
+	root.add_child(marker)
 
 func _label(preset: int, top: float, size_px: int, color: Color) -> Label:
 	var l := Label.new()
@@ -82,6 +89,45 @@ func _bar(preset: int, offset: Vector2, size_: Vector2, color: Color) -> Progres
 	b.add_theme_stylebox_override("fill", fill)
 	b.add_theme_stylebox_override("background", back)
 	return b
+
+## A small pointer to whatever matters most right now.
+func _point(p: Dictionary) -> void:
+	var from: Vector3 = game.me.position
+	var spots: Array = []
+	var color := Color(1.0, 0.85, 0.4)
+	for id in game.players:
+		if game.players[id].st == "caged" and id != game.my_id:
+			spots.append(game.players[id].pos)
+			color = Color(1.0, 0.35, 0.3)
+	if spots.is_empty():
+		match game.phase:
+			0:
+				if game.fuses_held > 0:
+					spots.append(game.panel_pos)
+				for f in game.fuses:
+					if not f.taken:
+						spots.append(f.pos)
+			1: spots = game.lever_pos.duplicate()
+			2: spots.append(game.printer_pos)
+			3: spots.append(game.exit_pos)
+	var cam := get_viewport().get_camera_3d()
+	marker.visible = cam != null and not spots.is_empty() and p.st == "free" and not game.cinematic.active
+	if not marker.visible:
+		return
+	spots.sort_custom(func(a, b): return from.distance_squared_to(a) < from.distance_squared_to(b))
+	var target: Vector3 = spots[0] + Vector3(0, 1.4, 0)
+	var view: Vector2 = root.size
+	var local := cam.global_transform.affine_inverse() * target
+	var at := Vector2.ZERO
+	if local.z < -0.1:
+		at = cam.unproject_position(target) * view / get_viewport().get_visible_rect().size
+	else:
+		at = Vector2(view.x if local.x > 0.0 else 0.0, view.y * 0.5)
+	var safe := Vector2(clampf(at.x, 190.0, view.x - 260.0), clampf(at.y, 100.0, view.y - 190.0))
+	var arrow := "◆" if safe.is_equal_approx(at) else (">>" if at.x > safe.x else "<<")
+	marker.text = "%s %d m" % [arrow, int(from.distance_to(spots[0]))]
+	marker.modulate = Color(color, 0.85)
+	marker.position = safe - marker.size * 0.5
 
 func say(text: String, seconds := 4.0) -> void:
 	lines.append([text, seconds])
@@ -154,17 +200,18 @@ func _process(delta: float) -> void:
 	feed.visible = end_box == null
 	tint.color.a = move_toward(tint.color.a, 0.0, delta * 1.2)
 	if end_box:
-		for n in [objective, team, banner, status, prompt, progress, stamina]:
+		for n in [objective, team, banner, status, prompt, progress, stamina, marker]:
 			n.visible = false
 		return
 
 	var p: Dictionary = game.players.get(game.my_id, {})
 	if p.is_empty():
 		return
+	_point(p)
 	match game.phase:
 		0: objective.text = "Encontrad 3 fusibles (%d puestos) — están en las esquinas" % game.fuses_in
 		1: objective.text = "Bajad las DOS palancas a la vez: ALMACÉN y LABORATORIO"
-		2: objective.text = "Apagad la IMPRESORA MADRE (%d%%)" % int(game.printed / game.PRINTER_TIME * 100.0)
+		2: objective.text = "Apagad la IMPRESORA MADRE (%d%%)" % int(game.printed / game.printer_time * 100.0)
 		3: objective.text = "¡HUID por la SALIDA!"
 
 	var rows := PackedStringArray()
@@ -218,4 +265,4 @@ func _process(delta: float) -> void:
 				progress.value = game.rescue.get(it.i, 0.0) / game.RESCUE_TIME
 			elif it.get("k", "") == "printer":
 				progress.visible = true
-				progress.value = game.printed / game.PRINTER_TIME
+				progress.value = game.printed / game.printer_time

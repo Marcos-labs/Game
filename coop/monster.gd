@@ -44,7 +44,7 @@ func size() -> float:
 
 func _ready() -> void:
 	if kind == "copy":
-		pace = 0.86
+		pace = 0.74
 	model = MODEL.instantiate()
 	model.scale = Vector3.ONE * size()
 	# the model's own collider and animation belong to the story mode
