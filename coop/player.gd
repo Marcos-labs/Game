@@ -64,8 +64,8 @@ func _ready() -> void:
 	step = AudioStreamPlayer.new()
 	step.volume_db = -12.0
 	add_child(step)
-	for i in range(1, 6):
-		steps.append(load("res://audio/steps/Linoleum_Mono_0%d.wav" % i))
+	for i in range(1, 4):
+		steps.append(load("res://audio/lib/step-wood-%d.ogg" % i))
 	if not Touch.active:
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
@@ -154,11 +154,11 @@ func _move(delta: float, st: String) -> void:
 	var wants_run := Input.is_action_pressed("c_sprint") or (Touch.active and input.length() > 0.95)
 	var running := wants_run and not tired and input.length() > 0.1
 	if running and st == "free":
-		stamina = maxf(stamina - delta / 5.0, 0.0)
+		stamina = maxf(stamina - delta / 12.0, 0.0)
 		tired = stamina <= 0.0
 	else:
-		stamina = minf(stamina + delta / 7.0, 1.0)
-		if stamina > 0.35:
+		stamina = minf(stamina + delta / 4.5, 1.0)
+		if stamina > 0.2:
 			tired = false
 	var speed := RUN if running else WALK
 	if st == "copy":

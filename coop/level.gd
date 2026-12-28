@@ -4,8 +4,8 @@ extends Node3D
 ## walls, monster pathfinding and line of sight.
 
 const CELL := 2.5
-const W := 34
-const H := 42
+const W := 48
+const H := 58
 const ROOF_H := 28       # everything south of this row is open sky
 const WALL_H := 3.2
 const CHUNK := 5
@@ -22,12 +22,33 @@ const ROOMS := {
 	"banos": Rect2i(1, 23, 6, 4),
 	"taller": Rect2i(27, 23, 6, 4),
 	"patio": Rect2i(1, 29, 32, 12),
+	"dormitorio": Rect2i(36, 1, 9, 6),
+	"cocina": Rect2i(36, 10, 10, 8),
+	"ninos": Rect2i(37, 20, 8, 7),
+	"bosque": Rect2i(1, 43, 46, 14),
 }
 const CORRIDORS := [
 	Rect2i(16, 19, 2, 4), Rect2i(9, 15, 2, 2), Rect2i(23, 14, 2, 2), Rect2i(16, 8, 2, 4),
 	Rect2i(3, 7, 2, 3), Rect2i(29, 7, 2, 3), Rect2i(8, 3, 4, 2), Rect2i(22, 3, 4, 2),
 	Rect2i(3, 21, 2, 2), Rect2i(7, 24, 7, 2), Rect2i(29, 21, 2, 2), Rect2i(20, 24, 7, 2),
 	Rect2i(16, 27, 2, 2), Rect2i(3, 27, 2, 2), Rect2i(29, 27, 2, 2),
+	# ala este y salida al bosque
+	Rect2i(33, 3, 3, 2), Rect2i(33, 14, 3, 2), Rect2i(40, 7, 2, 3), Rect2i(40, 18, 2, 2),
+	Rect2i(33, 24, 4, 2), Rect2i(5, 41, 2, 2), Rect2i(22, 41, 2, 2), Rect2i(30, 41, 2, 2),
+	# recovecos: la casa deja de ser una cuadrícula
+	Rect2i(9, 11, 2, 3), Rect2i(23, 17, 2, 3), Rect2i(12, 19, 3, 2), Rect2i(9, 2, 2, 1),
+	Rect2i(33, 11, 2, 2), Rect2i(45, 12, 2, 4), Rect2i(35, 21, 2, 2), Rect2i(45, 3, 2, 2),
+	Rect2i(33, 30, 4, 6), Rect2i(37, 32, 6, 3),
+]
+# Tabiques y setos: [rect] de celdas macizas dentro de las estancias.
+const WALLS := [
+	Rect2i(20, 16, 3, 1), Rect2i(12, 16, 2, 1), Rect2i(38, 13, 1, 3), Rect2i(42, 10, 1, 3),
+	Rect2i(39, 4, 1, 3), Rect2i(41, 23, 4, 1), Rect2i(24, 29, 1, 3), Rect2i(9, 34, 4, 1),
+	# invernadero en ruinas
+	Rect2i(34, 45, 9, 1), Rect2i(34, 46, 1, 6), Rect2i(42, 46, 1, 6), Rect2i(34, 52, 3, 1), Rect2i(39, 52, 4, 1),
+	# laberinto de setos
+	Rect2i(5, 46, 1, 7), Rect2i(6, 46, 5, 1), Rect2i(9, 49, 1, 6), Rect2i(10, 49, 4, 1), Rect2i(13, 45, 1, 3),
+	Rect2i(22, 47, 6, 1), Rect2i(27, 48, 1, 5), Rect2i(20, 52, 4, 1),
 ]
 # Shutters that close during a lockdown and split the group.
 const GATES := [
@@ -50,6 +71,19 @@ const YARD := [
 	[Vector2i(19, 37), "dumpster", 5.0, 0.2], [Vector2i(11, 31), "tree_dead_medium", 1.1, 4.0],
 	[Vector2i(27, 31), "box_stacked", 0.6, 1.2], [Vector2i(9, 38), "dumpster", 5.0, 1.7],
 	[Vector2i(29, 34), "tree_dead_large", 1.1, 3.0], [Vector2i(17, 33), "keg_decorated", 0.7, 0.0],
+	# muebles
+	[Vector2i(37, 2), "cabinet_medium_decorated", 1.0, 0.0], [Vector2i(43, 2), "couch", 0.8, 0.0],
+	[Vector2i(40, 13), "table_medium_long", 0.9, 0.0], [Vector2i(41, 13), "chair_A", 1.0, -1.6],
+	[Vector2i(44, 11), "shelf_B_large_decorated", 1.0, 0.0], [Vector2i(38, 22), "coffin", 0.7, 1.2],
+	[Vector2i(43, 25), "lamp_standing", 1.0, 0.0], [Vector2i(17, 15), "table_long", 0.6, 1.57],
+	# bosque y cementerio
+	[Vector2i(3, 55), "tree_dead_large", 1.4, 0.0], [Vector2i(8, 44), "tree_dead_medium", 1.3, 1.0],
+	[Vector2i(16, 46), "tree_pine_orange_large", 1.0, 2.0], [Vector2i(19, 49), "tree_dead_large", 1.2, 3.0],
+	[Vector2i(31, 46), "tree_pine_orange_large", 0.9, 0.5], [Vector2i(32, 54), "tree_dead_medium", 1.2, 4.0],
+	[Vector2i(45, 55), "tree_dead_large", 1.3, 5.0], [Vector2i(45, 46), "tree_pine_orange_large", 1.1, 1.0],
+	[Vector2i(14, 54), "gravestone", 0.9, 0.2], [Vector2i(16, 54), "gravestone", 0.9, -0.3],
+	[Vector2i(18, 53), "gravestone", 0.9, 0.5], [Vector2i(15, 51), "gravestone", 0.9, 0.1],
+	[Vector2i(29, 55), "car_sedan", 4.6, 2.4], [Vector2i(38, 48), "crates_stacked", 1.1, 0.3],
 ]
 const CRATES := ["crates_stacked", "box_stacked", "box_large", "barrel_large"]
 # decoration against walls: [cell, model, scale, turn]
@@ -86,6 +120,10 @@ func _carve() -> void:
 		for x in range(r.position.x, r.end.x):
 			for y in range(r.position.y, r.end.y):
 				solid[Vector2i(x, y)] = false
+	for r in WALLS:
+		for x in range(r.position.x, r.end.x):
+			for y in range(r.position.y, r.end.y):
+				solid[Vector2i(x, y)] = true
 	for p in PILLARS:
 		solid[p] = true
 	for e in YARD:
@@ -214,6 +252,17 @@ static func surface(base: Color, tile: float, wet := 0.0, grime := 0.5) -> Shade
 
 static var _noise: ImageTexture
 
+static func textured(name_: String, tile: float, tint: Color, wet := 0.0, rough := 0.85) -> ShaderMaterial:
+	surface(tint, tile) # crea la textura de ruido compartida
+	var m := ShaderMaterial.new()
+	m.shader = load("res://coop/shaders/surface_tex.gdshader")
+	m.set_shader_parameter("albedo", load("res://assets/tex/%s_Color.jpg" % name_))
+	m.set_shader_parameter("normal_tex", load("res://assets/tex/%s_NormalGL.jpg" % name_))
+	m.set_shader_parameter("noise", _noise)
+	for p in [["tile", tile], ["tint", tint], ["wet", wet], ["rough", rough]]:
+		m.set_shader_parameter(p[0], p[1])
+	return m
+
 ## A downloaded model (CC0, KayKit) that stops being drawn when far away.
 func prop(name_: String, pos: Vector3, scale_: float, turn: float) -> Node3D:
 	var path_ := "res://assets/kaykit/props/%s.gltf" % name_
@@ -232,11 +281,20 @@ func prop(name_: String, pos: Vector3, scale_: float, turn: float) -> Node3D:
 	return n
 
 func _build_geometry() -> void:
-	var wall_mat := surface(Color(0.42, 0.39, 0.34), 1.25, 0.0, 0.8)
-	var yard_wall := surface(Color(0.34, 0.2, 0.16), 0.5, 0.2, 0.7)
-	var floor_mat := surface(Color(0.24, 0.23, 0.22), 0.83, 0.35, 0.7)
-	var yard_mat := surface(Color(0.13, 0.15, 0.13), 2.5, 0.8, 1.0)
-	var ceil_mat := surface(Color(0.14, 0.14, 0.15), 2.5, 0.0, 0.6)
+	var wall_mat := textured("wall_plaster_dirty", 3.2, Color(0.78, 0.74, 0.66))
+	wall_mat.set_shader_parameter("wain", load("res://assets/tex/wood_Color.jpg"))
+	wall_mat.set_shader_parameter("wain_height", 1.05)
+	var yard_wall := textured("wall_brick", 2.5, Color(0.7, 0.6, 0.55))
+	var floor_mat := textured("wood", 2.5, Color(0.75, 0.68, 0.62), 0.0, 0.55)
+	var yard_mat := textured("street_asphalt_wet", 3.0, Color(0.55, 0.62, 0.48), 0.9)
+	var ceil_mat := textured("sidewalk_concrete", 4.0, Color(0.3, 0.28, 0.26))
+	# suelos propios por estancia
+	var tiles := textured("hospital_small_tiles", 1.6, Color(0.62, 0.66, 0.6), 0.25, 0.3)
+	var concrete := textured("sidewalk_concrete", 3.0, Color(0.55, 0.53, 0.5), 0.3)
+	var own := {"banos": tiles, "cocina": tiles, "lab": tiles, "calderas": concrete, "taller": concrete, "nido": concrete}
+	for k in own:
+		var r: Rect2i = ROOMS[k]
+		box(Vector3(r.size.x * CELL, 0.02, r.size.y * CELL), Vector3((r.position.x + r.size.x * 0.5) * CELL, 0.005, (r.position.y + r.size.y * 0.5) * CELL), own[k], false)
 	var wall_mesh := BoxMesh.new()
 	wall_mesh.size = Vector3(CELL, WALL_H, CELL)
 
@@ -307,7 +365,7 @@ func _touches_floor(c: Vector2i) -> bool:
 	return false
 
 func _build_gates() -> void:
-	var mat := noise_material(Color(0.45, 0.12, 0.08), 0.5, 1.2)
+	var mat := textured("metal_rusty_paint", 2.0, Color(0.9, 0.55, 0.45), 0.0, 0.5)
 	for r in GATES:
 		var size := Vector3(r.size.x * CELL, WALL_H, r.size.y * CELL)
 		# thin shutter, oriented across the corridor
@@ -321,8 +379,8 @@ func _build_gates() -> void:
 		gate_nodes.append(g)
 
 func _build_lamps() -> void:
-	for x in [6, 17, 28]:
-		var street := prop("streetlight", cell_pos(Vector2i(x, 35)), 4.5, 0.0)
+	for cell in [Vector2i(6, 35), Vector2i(17, 35), Vector2i(28, 35), Vector2i(17, 46), Vector2i(29, 50), Vector2i(4, 50)]:
+		var street := prop("streetlight", cell_pos(cell), 4.5, 0.0)
 		var sl := OmniLight3D.new()
 		sl.position = street.position + Vector3(0, 4.4, 0)
 		sl.omni_range = 18.0
@@ -335,8 +393,8 @@ func _build_lamps() -> void:
 		_shaft(sl.position, 4.4, sl.light_color)
 	# moonlight over the whole yard
 	var moonlight := OmniLight3D.new()
-	moonlight.position = Vector3(W * CELL * 0.5, 14.0, 36.0 * CELL)
-	moonlight.omni_range = 48.0
+	moonlight.position = Vector3(W * CELL * 0.5, 14.0, 44.0 * CELL)
+	moonlight.omni_range = 70.0
 	moonlight.omni_attenuation = 0.5
 	moonlight.light_energy = 1.1
 	moonlight.light_color = Color(0.45, 0.55, 0.9)
@@ -345,7 +403,7 @@ func _build_lamps() -> void:
 	add_child(moonlight)
 	_build_rain()
 	for name_ in ROOMS:
-		if name_ == "patio":
+		if name_ in ["patio", "bosque"]:
 			continue
 		var r: Rect2i = ROOMS[name_]
 		var spots := [Vector2(r.position) + Vector2(r.size) * 0.5]
@@ -379,13 +437,13 @@ func _build_rain() -> void:
 	rain.lifetime = 0.8
 	rain.preprocess = 0.8
 	rain.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
-	rain.emission_box_extents = Vector3(W * CELL * 0.5, 0.1, 6.0 * CELL)
+	rain.emission_box_extents = Vector3(W * CELL * 0.5, 0.1, 14.0 * CELL)
 	rain.direction = Vector3.DOWN
 	rain.spread = 2.0
 	rain.gravity = Vector3.ZERO
 	rain.initial_velocity_min = 9.0
 	rain.initial_velocity_max = 11.0
-	rain.position = Vector3(W * CELL * 0.5, 8.0, 35.0 * CELL)
+	rain.position = Vector3(W * CELL * 0.5, 8.0, 43.0 * CELL)
 	add_child(rain)
 
 ## Fake volumetric light: an additive cone under each lamp.
@@ -414,9 +472,10 @@ func set_power(on: bool) -> void:
 
 func _build_signs() -> void:
 	var names := {
-		"entrada": "SALIDA", "hall": "HALL", "almacen": "ALMACÉN", "lab": "LABORATORIO",
-		"nido": "IMPRESORA MADRE", "calderas": "CALDERAS", "oficina": "OFICINA",
-		"banos": "BAÑOS", "taller": "TALLER", "patio": "PATIO",
+		"entrada": "SALIDA", "hall": "SALÓN", "almacen": "BIBLIOTECA", "lab": "COMEDOR",
+		"nido": "SÓTANO DE LA MADRE", "calderas": "LAVADERO", "oficina": "DESPACHO DE JAKE",
+		"banos": "BAÑOS", "taller": "GARAJE", "patio": "JARDÍN",
+		"dormitorio": "DORMITORIO", "cocina": "COCINA", "ninos": "CUARTO DE NIÑOS", "bosque": "EL BOSQUE",
 	}
 	var font := load("res://assets/VT323-Regular.ttf")
 	for k in names:

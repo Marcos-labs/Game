@@ -88,9 +88,9 @@ static func _at(x: float, y: float, h: float) -> Vector3:
 func intro(game) -> void:
 	play(game, [
 		[_at(6, 40, 7.0), _at(14, 36, 3.0), _at(17, 30, 2.0), _at(17, 27, 1.5), 4.0,
-			"Jake lleva un mes sin salir del almacén. Esta noche os ha escrito."],
+			"La casa de los padres de Jake. Lleva un mes encerrado. Esta noche os ha escrito."],
 		[_at(17, 18.6, 2.6), _at(17, 14, 2.0), _at(17, 12, 1.5), _at(17, 9, 1.5), 3.5,
-			"Decía que necesitaba un favor. No parecía él."],
+			"Su madre dejó de llamar el día once. Las luces siguen encendiéndose solas."],
 		[_at(20.5, 7, 2.8), _at(18, 4, 2.0), _at(17, 2, 1.0), _at(17, 2, 1.7), 4.0,
 			"La Impresora Madre sigue caliente. Lo que imprime... camina."],
 	])

@@ -22,6 +22,10 @@ const NOTES := [
 	[Vector2i(3, 25), "Día 19: «Escaneé vuestras fotos. Con tres ángulos basta para una copia.»"],
 	[Vector2i(30, 24), "Día 27: «La copia no duerme. Me mira dormir y practica mi cara.»"],
 	[Vector2i(25, 39), "Última hoja: «Si lees esto, yo ya no soy yo. Borrad la carpeta AMIGOS.»"],
+	[Vector2i(44, 5), "Carta de su madre: «Hijo, anoche llamaste a la puerta dos veces. Tú ya estabas dentro.»"],
+	[Vector2i(44, 16), "Nota en la nevera: «Comprar filamento color piel. MUCHO.»"],
+	[Vector2i(38, 25), "Dibujo infantil: cuatro amigos sonriendo. Detrás hay un quinto, sin cara."],
+	[Vector2i(39, 50), "Cinta de Jake: «Enterré el primero aquí. Esta mañana la tumba estaba abierta por dentro.»"],
 ]
 const RESCUE_TIME := 3.0
 const PRINTER_TIME := 24.0
@@ -145,7 +149,10 @@ func _ready() -> void:
 	cinematic = Cinematic.new()
 	add_child(cinematic)
 	cinematic.intro(self)
-	hud.say("Jake: «¿Me hacéis un último favor? Venid al almacén.»", 8.0)
+	var ambience := CoopAmbience.new()
+	ambience.game = self
+	add_child(ambience)
+	hud.say("Jake: «¿Me hacéis un último favor? Venid a casa.»", 8.0)
 	hud.say("Jake: «La impresora ya casi termina. Me está imprimiendo otra vez.»", 9.0)
 
 func _loop_music(path: String, db: float) -> AudioStreamPlayer:
@@ -216,7 +223,7 @@ func _place_objectives() -> void:
 	var metal := CoopLevel.noise_material(Color(0.3, 0.34, 0.4), 0.3, 1.0)
 	var rust := CoopLevel.noise_material(Color(0.4, 0.2, 0.12), 0.6, 1.5)
 
-	exit_pos = CoopLevel.cell_pos(Vector2i(17, 40)) + Vector3(-1.25, 0, 0.9)
+	exit_pos = CoopLevel.cell_pos(Vector2i(17, 56)) + Vector3(-1.25, 0, 0.9)
 	level.box(Vector3(3.0, 2.6, 0.2), exit_pos + Vector3(0, 1.3, 0.3), rust)
 	_sign("SALIDA (sin corriente)", exit_pos + Vector3(0, 2.75, 0), Color(0.9, 0.3, 0.3)).name = "ExitSign"
 	exit_light = OmniLight3D.new()
@@ -349,6 +356,8 @@ func _place_items() -> void:
 		["linterna", Vector2i(14, 23)], ["bate", Vector2i(19, 23)], ["pollo", Vector2i(12, 17)],
 		["platano", Vector2i(21, 13)], ["clavadora", spare], ["linterna", Vector2i(27, 5)],
 		["platano", Vector2i(8, 11)], ["bate", Vector2i(26, 19)], ["platano", Vector2i(5, 5)],
+		["linterna", Vector2i(37, 16)], ["bate", Vector2i(44, 21)], ["platano", Vector2i(34, 33)],
+		["pollo", Vector2i(40, 48)], ["clavadora", Vector2i(12, 52)],
 	]
 	for e in list:
 		var pos := CoopLevel.cell_pos(e[1], 0.35)
@@ -531,7 +540,7 @@ func _host_hold(id: int, p: Dictionary, dt: float) -> void:
 			emit_event({"e": "msg", "t": "%s ha sacado a %s de la jaula. ¡Corred!" % [p.name, players[it.i].name]})
 	elif it.k == "printer":
 		# knowing what Jake wrote makes it faster to shut down
-		printed += dt * (1.0 + 0.1 * notes_read.size())
+		printed += dt * (1.0 + 0.06 * notes_read.size())
 		if noise_t <= 0.0:
 			noise_t = 2.0
 			hear_all(printer_pos, 22.0)

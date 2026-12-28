@@ -332,7 +332,7 @@ func _patrol() -> void:
 func _leave_nest() -> void:
 	state = "patrol"
 	target = 0
-	var far: Array = ["almacen", "lab", "entrada", "banos", "taller", "patio"]
+	var far: Array = ["almacen", "lab", "entrada", "banos", "taller", "patio", "cocina", "dormitorio", "ninos", "bosque"]
 	_go(_near(CoopLevel.cell_pos(CoopLevel.ROOMS[far.pick_random()].get_center()), 2))
 
 func _near(pos: Vector3, cells: int) -> Vector3:
