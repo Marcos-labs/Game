@@ -1,0 +1,19 @@
+name: Montar casa
+on:
+  push:
+    branches: [casa]
+    paths: [.github/workflows/montar.yml]
+permissions:
+  contents: write
+jobs:
+  montar:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y ffmpeg python3-pil
+      - run: /usr/bin/python3 tools/montar.py
+      - run: |
+          git rm -q tools/montar.py
+          git add -A
+          git -c user.name=github-actions -c user.email=actions@github.com commit -qm "Casa ampliada: codigo, texturas y audio"
+          git push
