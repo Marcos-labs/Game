@@ -1,0 +1,24 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://script/scissorman.gd" id="1_script"]
+[ext_resource type="PackedScene" uid="uid://dlyaxa84405hh" path="res://assets/models/scissorman.glb" id="2_model"]
+[ext_resource type="AudioStream" uid="uid://vhbpsm4lu1y1" path="res://sounds/walk.mp3" id="3_walk"]
+[ext_resource type="AudioStream" uid="uid://bmstf7luaonil" path="res://sounds/stab_tTbqesl.mp3" id="4_stab"]
+
+[node name="scissorman" type="Node3D"]
+script = ExtResource("1_script")
+
+[node name="model" parent="." instance=ExtResource("2_model")]
+transform = Transform3D(0, 0, 0.233, 0, 0.233, 0, -0.233, 0, 0, 0.086, 0.588, 0.96)
+
+[node name="walk" type="AudioStreamPlayer3D" parent="."]
+stream = ExtResource("3_walk")
+
+[node name="stab_sound" type="AudioStreamPlayer3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.6, -0.6)
+stream = ExtResource("4_stab")
+max_distance = 10.0
+bus = &"sfx"
+
+[node name="jumpscarecam" type="Camera3D" parent="."]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 0, 0.7, -1.6)
