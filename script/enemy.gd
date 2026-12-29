@@ -1,5 +1,6 @@
 extends CharacterBody3D
 
+@onready var monster = $scissorman
 @onready var footstep: Timer = $footstep
 @export var patrol_destination : Array[Node3D]
 @onready var player = get_tree().current_scene.get_node("player")
@@ -19,7 +20,7 @@ var chase_timer = 0.0
 
 
 func _ready() -> void:
-	$jessy/AnimationPlayer.play("idle")
+	monster.play_idle()
 	last_position = global_position
 	nav.navigation_finished.connect(_on_destination_reached)
 	footstep.wait_time = 1.16
@@ -36,11 +37,11 @@ func _on_footstep():
 		footstep.wait_time = 1.16 / 2.5  
 	else:
 		footstep.wait_time = 1.16 / 1.3  
-	$jessy/body/Sphere/walk.play()
+	$scissorman/walk.play()
 
 
 func _on_destination_reached():
-	$jessy/AnimationPlayer.play("idle")
+	monster.play_idle()
 	footstep.stop()
 	await get_tree().create_timer(3.0).timeout
 	pick_destination(destination_value)
@@ -48,16 +49,7 @@ func _on_destination_reached():
 
 func _process(delta: float) -> void:
 	if !killed:
-		if !chasing:
-			if $jessy/AnimationPlayer.speed_scale != 1.3:
-				$jessy/AnimationPlayer.speed_scale = 1.3  
-			if speed != 4.0:
-				speed = 4.0  
-		if chasing:
-			if $jessy/AnimationPlayer.speed_scale != 2.5:
-				$jessy/AnimationPlayer.speed_scale = 2.5  #  chase fast
-			if speed != 3.5:
-				speed = 3.5  # chase speed  alag
+		speed = 3.5 if chasing else 4.0  # chase speed alag
 
 		if chasing:
 			if chase_timer < 15.0:  #  15 se badhakar 25 seconds
@@ -80,7 +72,7 @@ func chase_player(chasecast: RayCast3D):
 		var hit = chasecast.get_collider()
 		if hit.name == "player":
 			if !chasing:
-				$jessy/AnimationPlayer.play("walk")
+				monster.play_run()
 				chasing = true
 				destination = player
 				footstep.wait_time = 1.16 / 2.5
@@ -97,10 +89,9 @@ func kill_player():
 		if hit.name == "player" and !killed:
 			killed = true
 			footstep.stop()
-			$jessy/AnimationPlayer.play("jumpscare")
+			monster.play_jumpscare()
 			$jumpscare.play()
-			$jessy/jumpscarecam.current = true
-			$jessy/AnimationPlayer.speed_scale = 2
+			$scissorman/jumpscarecam.current = true
 			player.process_mode = Node.PROCESS_MODE_DISABLED
 			await get_tree().create_timer(4.0, false).timeout
 			get_tree().change_scene_to_file("res://scenes/death.tscn")
@@ -130,7 +121,7 @@ func check_stuck(delta):
 	if moved < STUCK_THRESHOLD:
 		stuck_timer += delta
 		if stuck_timer >= STUCK_TIME:
-			$jessy/AnimationPlayer.play("idle")
+			monster.play_idle()
 			footstep.stop()
 			stuck_timer = 0.0
 			last_position = global_position
@@ -142,7 +133,7 @@ func check_stuck(delta):
 
 func pick_destination(dont_choose = null):
 	if !chasing and !killed:
-		$jessy/AnimationPlayer.play("walk")
+		monster.play_walk()
 		footstep.wait_time = 1.16 / 1.3
 		if footstep.is_stopped():
 			footstep.start()
