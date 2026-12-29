@@ -9,6 +9,16 @@ extends CanvasLayer
 
 
 
+func _ready() -> void:
+	# Online y controles táctiles: se crean una vez y sobreviven al cambiar de escena.
+	for path in ["res://online/coop.gd", "res://mobile/touch.gd"]:
+		var id: String = path.get_file().get_basename()
+		if not get_tree().root.has_node(id):
+			var node: Node = load(path).new()
+			node.name = id
+			get_tree().root.add_child.call_deferred(node)
+
+
 func open_controls():
 	$main_menu.visible = false
 	$controls.visible = true
