@@ -58,6 +58,10 @@ var _modal_cb: Callable
 var _modal_restore_focus: Control = null
 
 
+func _enter_tree() -> void:
+	add_to_group("dr_pause")
+
+
 func setup(p_world: CascadeWorldBuilder) -> void:
 	_world = p_world
 	layer = 38

@@ -46,7 +46,7 @@ var mute_effects: bool = false
 var display_mode: String = "windowed"
 var resolution_id: String = "1600x900"
 var vsync_enabled: bool = true
-var graphics_quality: String = "high"
+var graphics_quality: String = "low" if MobileProfile.active() else "high"
 
 # Camera & Controls
 var mouse_sensitivity_mult: float = 1.0
@@ -246,6 +246,16 @@ func apply_graphics_to_world(world: Node) -> void:
 		vp.positional_shadow_atlas_size = int(budget["shadow"])
 		vp.scaling_3d_mode = Viewport.SCALING_3D_MODE_FSR if float(budget["scale"]) < 1.0 else Viewport.SCALING_3D_MODE_BILINEAR
 		vp.scaling_3d_scale = float(budget["scale"])
+		if MobileProfile.active():
+			# FSR and TAA are not available on the mobile renderer
+			vp.use_taa = false
+			vp.msaa_3d = Viewport.MSAA_DISABLED
+			vp.scaling_3d_mode = Viewport.SCALING_3D_MODE_BILINEAR
+			vp.scaling_3d_scale = 0.62 if graphics_quality == "low" else 0.8
+			var moon := world.get_node_or_null("MoonlightKey") as DirectionalLight3D
+			if moon != null:
+				moon.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
+				moon.directional_shadow_max_distance = 40.0
 
 	var we := world.get_node_or_null("CascadeAtmosphere") as WorldEnvironment
 	var env: Environment = we.environment if we != null else null
@@ -341,8 +351,8 @@ func from_dict(d: Dictionary) -> void:
 			found_r = true; break
 	resolution_id = rid if found_r else "1600x900"
 	vsync_enabled = bool(d.get("vsync_enabled", true))
-	var gq := String(d.get("graphics_quality", "high")).to_lower()
-	graphics_quality = gq if gq in QUALITY_PRESETS else "high"
+	var gq := String(d.get("graphics_quality", "low" if MobileProfile.active() else "high")).to_lower()
+	graphics_quality = gq if gq in QUALITY_PRESETS else ("low" if MobileProfile.active() else "high")
 
 	mouse_sensitivity_mult = snappedf(clampf(float(d.get("mouse_sensitivity_mult", 1.0)), 0.25, 2.50), 0.05)
 	invert_y = bool(d.get("invert_y", false))

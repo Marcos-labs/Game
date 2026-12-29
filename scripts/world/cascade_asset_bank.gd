@@ -38,6 +38,16 @@ func ensure_loaded() -> void:
 	_load_tree_buckets()
 	_load_forest_gltf_buckets()
 	_build_corridor_meshes()
+	if MobileProfile.active():
+		_fit_mobile_budget()
+
+
+func _fit_mobile_budget() -> void:
+	for key in buckets:
+		var meshes: Array = buckets[key]
+		for i in meshes.size():
+			meshes[i] = MobileMeshBudget.simplify(meshes[i], MobileMeshBudget.TRIANGLES.get(key, 600))
+	pole_shaft_mesh = MobileMeshBudget.simplify(pole_shaft_mesh, 600)
 
 
 func get_variants(key: String) -> Array[Mesh]:
@@ -159,7 +169,8 @@ func _load_forest_gltf_buckets() -> void:
 		var sm: Mesh = load(TREE_HD_BASE + "pnw_sapling_%02d.res" % si) as Mesh
 		if sm != null:
 			bushes.append(ForestMaterials.normalize_mesh_pivot(sm, false, true, 0.02, Transform3D.IDENTITY))
-	bushes.append_array(_extract_gltf_meshes(PROPS_HD_BASE + "pine_sapling_medium/pine_sapling_medium.gltf", 0.80, true, ["_LOD1", "_LOD2", "_LOD3"], true, true, 0.02, true))
+	if not MobileProfile.active(): # 260 MB of geometry: too much for a phone
+		bushes.append_array(_extract_gltf_meshes(PROPS_HD_BASE + "pine_sapling_medium/pine_sapling_medium.gltf", 0.80, true, ["_LOD1", "_LOD2", "_LOD3"], true, true, 0.02, true))
 	buckets["bush"] = bushes
 
 	var low_s: Array[Mesh] = []

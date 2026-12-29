@@ -75,6 +75,11 @@ class ChunkBuildJob extends RefCounted:
 			request.error_message = result.error_message
 
 
+func _init() -> void:
+	if MobileProfile.active():
+		load_radius_chunks = 2
+
+
 func setup(p_sampler: TerrainSampler, p_origin: FloatingOrigin, initial_focus_world: Vector3) -> void:
 	sampler = p_sampler
 	floating_origin = p_origin
@@ -447,6 +452,16 @@ func _commit_chunk_job(job: ChunkBuildJob) -> void:
 		var xforms: Array = batch["transforms"]
 		if xforms.is_empty():
 			continue
+		var bucket := String(batch["bucket"])
+		if MobileProfile.active() and MobileMeshBudget.KEEP.has(bucket):
+			var keep: float = MobileMeshBudget.KEEP[bucket]
+			var thinned: Array = []
+			for i in xforms.size():
+				if int(i * keep) != int((i + 1) * keep):
+					thinned.append(xforms[i])
+			if thinned.is_empty():
+				continue
+			xforms = thinned
 		var mm := MultiMesh.new()
 		mm.transform_format = MultiMesh.TRANSFORM_3D
 		mm.use_colors = false
@@ -459,6 +474,11 @@ func _commit_chunk_job(job: ChunkBuildJob) -> void:
 		mmi.multimesh = mm
 		mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if bool(batch["cast_shadows"]) else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		var vis_end: float = float(batch.get("vis_end", 0.0))
+		if MobileProfile.active() and MobileMeshBudget.NEAR.has(bucket):
+			var near: float = MobileMeshBudget.NEAR[bucket]
+			vis_end = near if vis_end <= 0.0 else minf(vis_end, near)
+			if near < 60.0:
+				mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		if vis_end > 0.0:
 			mmi.visibility_range_end = vis_end
 			mmi.visibility_range_end_margin = 12.0

@@ -59,6 +59,10 @@ var _energy_bar_fill: ColorRect
 var _energy_alpha: float = 0.0
 
 
+func _enter_tree() -> void:
+	add_to_group("dr_ui")
+
+
 func setup(p_player: ThirdPersonPlayer, p_inv: SurvivalInventory, p_clock: WorldClockWeather, p_store: ChunkDeltaStore, p_bp: WorldBlueprint, p_smp: TerrainSampler, p_org: FloatingOrigin) -> void:
 	_player = p_player
 	_inventory = p_inv

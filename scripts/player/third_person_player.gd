@@ -90,6 +90,7 @@ var current_slope_deg: float = 0.0
 
 
 func _ready() -> void:
+	add_to_group("dr_player")
 	InputRebindService.ensure_actions()
 	floor_max_angle = deg_to_rad(46.0)
 	floor_snap_length = 0.35
@@ -287,6 +288,18 @@ func _unhandled_input(event: InputEvent) -> void:
 		if _cam_mode_idx > 0:
 			_last_tp_mode_idx = _cam_mode_idx
 		_apply_camera_mode()
+
+
+## Finger drag on a phone, in the same units as mouse motion.
+func apply_touch_look(rel: Vector2) -> void:
+	if controls_locked or mouse_look_locked:
+		return
+	var gs := GameSettingsService.get_service()
+	var sens: float = mouse_sensitivity * gs.mouse_sensitivity_mult
+	_yaw -= rel.x * sens
+	var min_p: float = deg_to_rad(-82.0) if is_first_person else deg_to_rad(-58.0)
+	var max_p: float = deg_to_rad(80.0) if is_first_person else deg_to_rad(52.0)
+	_pitch = clampf(_pitch - rel.y * sens * (-1.0 if gs.invert_y else 1.0), min_p, max_p)
 
 
 func add_camera_impulse(amount: float) -> void:

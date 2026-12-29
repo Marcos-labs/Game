@@ -97,6 +97,10 @@ var _crosshair_ticks: Array[ColorRect] = []
 var _hit_x_lbl: Label
 
 
+func _enter_tree() -> void:
+	add_to_group("dr_weapon")
+
+
 func setup(p_player: ThirdPersonPlayer, p_inv: SurvivalInventory, p_wild: WildlifeSystem, p_threats: ThreatsSystem, p_ui: DiegeticUIManager) -> void:
 	_player = p_player
 	_inventory = p_inv
@@ -329,7 +333,7 @@ func _unhandled_input(event: InputEvent) -> void:
 	var wid := _equipped_weapon()
 	if wid == "":
 		return
-	if event is InputEventMouseButton:
+	if event is InputEventMouseButton and not MobileProfile.active():
 		var mb := event as InputEventMouseButton
 		if mb.button_index == MOUSE_BUTTON_LEFT and mb.pressed and not event.is_echo():
 			try_fire()
@@ -441,7 +445,7 @@ func _process(delta: float) -> void:
 				_reload_bar_fill.anchor_right = clampf(1.0 - (_reload_timer / total_r), 0.0, 1.0)
 
 	# Delegate ALL camera.fov ownership to ThirdPersonPlayer to avoid FOV fighting
-	_ads_active = show_hud and Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT)
+	_ads_active = show_hud and (TouchControls.aim_held if MobileProfile.active() else Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT))
 	if show_hud and _crosshair_ticks.size() == 4:
 		var base_gap: float = 5.0 if _ads_active else (7.0 if (_player != null and _player.is_crouching_now) else 10.5)
 		if _player != null and _player.is_sprinting_now:

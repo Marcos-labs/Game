@@ -158,6 +158,10 @@ func get_primary_keycode(action_name: String) -> int:
 
 
 func get_action_key_label(action_name: String) -> String:
+	if MobileProfile.active():
+		return String({"interact": "USAR", "toggle_duffel": "PETATE", "toggle_rucksack": "MORRAL", "toggle_radio": "RADIO",
+			"toggle_map": "MAPA", "toggle_inventory": "MOCHILA", "jump": "SALTAR", "toggle_flashlight": "LUZ"}.get(action_name,
+			ACTION_DEFS.get(action_name, {}).get("label", "?")))
 	var kc: int = get_primary_keycode(action_name)
 	if kc == 0:
 		return "?"

@@ -408,9 +408,27 @@ func _build_ui() -> void:
 	DetourUITheme.style_label(_status_lbl, DetourUITheme.FONT_MONO, 12, DetourUITheme.C_CAUTION_AMBER)
 	rvb.add_child(_status_lbl)
 
+	_build_port_credit()
 	_build_modal()
 	_hook_buttons(_ui_layer)
 	_select_page(RightPage.BRIEFING, false)
+
+
+## Attribution required on the main screen by the original licence (GPLv3 §7).
+func _build_port_credit() -> void:
+	var box := PanelContainer.new()
+	box.name = "OriginalWorkCredit"
+	box.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
+	box.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	box.add_theme_stylebox_override("panel", DetourUITheme.make_clean_panel_style(Color(0.0, 0.0, 0.0, 0.92), DetourUITheme.C_BORDER_SUBTLE, 10, 4))
+	var l := Label.new()
+	l.text = "Based on Dead Reckoning — The Detour: Cascade Exclusion Zone by Koundinya-Git (https://github.com/KoundinyaG-7313/Dead_Reckoning) · GPL-3.0\nUnofficial mobile port, modified by Marcos-labs (December 2026). Not an official release."
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	DetourUITheme.style_label(l, DetourUITheme.FONT_MONO, 14, DetourUITheme.C_BONE)
+	box.add_child(l)
+	_ui_layer.add_child(box)
 
 
 func _make_nav_btn(parent: Control, label: String, accent: Color, on_press: Callable) -> Button:
@@ -701,7 +719,7 @@ func _update_responsive_layout() -> void:
 		vp_size = Vector2(1600.0, 900.0)
 	var safe := DetourUITheme.compute_safe_sheet_rect(vp_size, 1460.0, 28.0, 22.0)
 	_safe_frame.position = safe.position
-	_safe_frame.size = safe.size
+	_safe_frame.size = safe.size - Vector2(0.0, 34.0) # room for the credit line
 
 
 func _apply_accessibility() -> void:

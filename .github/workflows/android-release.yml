@@ -1,0 +1,105 @@
+name: Android Release (unofficial mobile port)
+
+on:
+  push:
+    branches: [movil-deadreckoning]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: android-release
+  cancel-in-progress: true
+
+jobs:
+  apk:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    env:
+      GODOT: "4.8-stable"
+      TEMPLATES: "4.8.stable"
+    steps:
+      - name: Free runner disk space
+        run: sudo rm -rf /usr/share/dotnet /opt/ghc /opt/hostedtoolcache/CodeQL
+
+      - uses: actions/checkout@v4
+
+      - name: List LFS objects
+        run: git lfs ls-files -l | cut -d' ' -f1 | sort > .lfs-ids
+
+      - name: Cache LFS objects (saves bandwidth quota)
+        uses: actions/cache@v4
+        with:
+          path: .git/lfs
+          key: lfs-${{ hashFiles('.lfs-ids') }}
+          restore-keys: lfs-
+
+      - name: Fetch assets
+        run: git lfs pull
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Install Godot and Android templates
+        run: |
+          base=https://github.com/godotengine/godot/releases/download/$GODOT
+          curl -sSfL -o /tmp/godot.zip $base/Godot_v${GODOT}_linux.x86_64.zip
+          curl -sSfL -o /tmp/templates.tpz $base/Godot_v${GODOT}_export_templates.tpz
+          unzip -q /tmp/godot.zip -d /tmp && sudo mv /tmp/Godot_v${GODOT}_linux.x86_64 /usr/local/bin/godot
+          dir=$HOME/.local/share/godot/export_templates/$TEMPLATES
+          mkdir -p $dir && unzip -qj /tmp/templates.tpz 'templates/android_*' 'templates/version.txt' -d $dir
+          rm /tmp/godot.zip /tmp/templates.tpz
+
+      - name: Signing key
+        uses: actions/cache@v4
+        with:
+          path: ~/mobile.keystore
+          key: drmovil-keystore-v1
+
+      - name: Configure Android SDK
+        run: |
+          [ -f $HOME/mobile.keystore ] || keytool -genkeypair -keystore $HOME/mobile.keystore -storepass android -keypass android \
+            -alias androiddebugkey -dname "CN=Android Debug,O=Android,C=US" -keyalg RSA -keysize 2048 -validity 10000
+          godot --headless --editor --quit --path /tmp || true
+          mkdir -p $HOME/.config/godot
+          settings=$(ls $HOME/.config/godot/editor_settings-4*.tres | head -1)
+          sed -i '/^export\/android\/\(android_sdk_path\|java_sdk_path\)/d' $settings
+          echo "export/android/android_sdk_path = \"$ANDROID_HOME\"" >> $settings
+          echo "export/android/java_sdk_path = \"$JAVA_HOME\"" >> $settings
+
+      - name: Import, shrink textures for phones, import again
+        run: |
+          mkdir -p builds/android && touch builds/.gdignore
+          godot --headless --path . --import
+          python3 tools/mobile_prepare.py
+          godot --headless --path . --import
+
+      - name: Export APK
+        env:
+          GODOT_ANDROID_KEYSTORE_RELEASE_PATH: /home/runner/mobile.keystore
+          GODOT_ANDROID_KEYSTORE_RELEASE_USER: androiddebugkey
+          GODOT_ANDROID_KEYSTORE_RELEASE_PASSWORD: android
+        run: |
+          godot --headless --path . --export-release Android builds/android/DeadReckoningMovil.apk
+          test -s builds/android/DeadReckoningMovil.apk
+          ls -lh builds/android/
+
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag=android-v1.0.$GITHUB_RUN_NUMBER
+          cat > /tmp/notes.md <<'NOTES'
+          **Port móvil NO oficial para Android**, modificado por Marcos-labs (diciembre 2026): controles táctiles, gráficos ajustados a móvil y texturas reducidas.
+
+          Based on **Dead Reckoning — The Detour: Cascade Exclusion Zone** by **Koundinya-Git** — https://github.com/KoundinyaG-7313/Dead_Reckoning (GPL-3.0). This is not an official release.
+
+          Código fuente completo en este repositorio (commit de esta release). Licencias: LICENSE, NOTICE, TERMS_AND_CONDITIONS.md y Docs/ASSET_LICENSES.md.
+
+          Instalación: descarga el APK, ábrelo en el móvil y permite instalar de orígenes desconocidos. Requiere Android de 64 bits; recomendado 6 GB de RAM.
+          NOTES
+          gh release create "$tag" builds/android/DeadReckoningMovil.apk LICENSE NOTICE TERMS_AND_CONDITIONS.md \
+            --target "$GITHUB_SHA" --title "Android (port no oficial) 1.0.$GITHUB_RUN_NUMBER" --notes-file /tmp/notes.md --latest

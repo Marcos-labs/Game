@@ -41,6 +41,10 @@ var _hovered_target: Node = null
 var _hovered_dist_m: float = 0.0
 
 
+func _enter_tree() -> void:
+	add_to_group("dr_interaction")
+
+
 func setup(p_world: CascadeWorldBuilder, p_player: ThirdPersonPlayer, p_inv: SurvivalInventory, p_store: ChunkDeltaStore, p_clock: WorldClockWeather, p_ui: DiegeticUIOverlays, rain: GPUParticles3D, snow: GPUParticles3D) -> void:
 	InputRebindService.ensure_actions()
 	_world_root = p_world
@@ -176,7 +180,7 @@ func _unhandled_input(event: InputEvent) -> void:
 	if _player == null or _player.controls_locked:
 		return
 	var firearm_equipped: bool = (_inventory != null and _inventory.equipped_item_id in ["pistol", "rifle"])
-	if event is InputEventMouseButton:
+	if event is InputEventMouseButton and not MobileProfile.active():
 		var mb: InputEventMouseButton = event as InputEventMouseButton
 		if mb.pressed and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 			if mb.button_index == MOUSE_BUTTON_LEFT:
