@@ -50,8 +50,22 @@ jobs:
           sudo mv "Godot_v${GODOT}_linux.x86_64" /usr/local/bin/godot
           sudo chmod +x /usr/local/bin/godot
 
-          mkdir -p "$HOME/.local/share/godot/export_templates/4.6.stable"
-          unzip -q templates.tpz -d "$HOME/.local/share/godot/export_templates/4.6.stable"
+          TEMPLATE_DIR="$HOME/.local/share/godot/export_templates/4.6.stable"
+
+          mkdir -p "$TEMPLATE_DIR"
+          unzip -q templates.tpz -d "$TEMPLATE_DIR"
+
+          # Godot necesita los archivos directamente dentro de 4.6.stable.
+          if [ -d "$TEMPLATE_DIR/templates" ]; then
+            cp -a "$TEMPLATE_DIR/templates/." "$TEMPLATE_DIR/"
+          fi
+
+          # Verificar que las plantillas de Windows estén instaladas.
+          test -s "$TEMPLATE_DIR/windows_debug_x86_64.exe"
+          test -s "$TEMPLATE_DIR/windows_release_x86_64.exe"
+
+          echo "Plantillas de Godot instaladas correctamente:"
+          ls -lh "$TEMPLATE_DIR"/windows_*_x86_64.exe
 
           godot --version
 
