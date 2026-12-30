@@ -2,14 +2,16 @@ extends Node3D
 ## Nivel "Casa Abandonada": exploras de noche una casa de tres plantas y el monstruo te busca.
 
 const Parts = preload("res://script/house_parts.gd")
+const Objetivos = preload("res://script/objetivos.gd")
 
 const SPAWN := Vector3(-31.0, 1.0, -114.0)
-const MONSTER_DELAY := 20.0  # segundos de calma al empezar
+const MONSTER_DELAY := 8.0  # segundos de calma tras usar la ouija
 const PATROL_POINTS := 16
 const LAMPS := 12
 const STEP_HEIGHT := 0.45
 
 var enemy: CharacterBody3D
+var patrol: Array[Node3D] = []
 var player: CharacterBody3D
 var flicker: Array[OmniLight3D] = []
 var rng := RandomNumberGenerator.new()
@@ -34,6 +36,7 @@ func _ready() -> void:
 	add_child(region)
 	_add_player()
 	_add_enemy(region.navigation_mesh)
+	_add_objectives(region.navigation_mesh)
 
 
 func _add_night() -> void:
@@ -145,6 +148,8 @@ func _add_player() -> void:
 	shape.shape.radius = 0.3
 	player.floor_snap_length = 0.4
 	add_child(player)
+	# El rayo de interacción también mira la capa 2 (objetos de historia).
+	(player.get_node("fp_camera/RayCast3D") as RayCast3D).collision_mask |= 2
 
 
 func _add_enemy(nm: NavigationMesh) -> void:
@@ -183,9 +188,40 @@ func _add_enemy(nm: NavigationMesh) -> void:
 	enemy.visible = false
 	enemy.process_mode = Node.PROCESS_MODE_DISABLED
 	add_child(enemy)
+	patrol = points
+
+
+# Lo llama la ouija: el monstruo aparece lejos de quien la usó.
+func despertar_monstruo() -> void:
 	await get_tree().create_timer(MONSTER_DELAY, false).timeout
+	enemy.position = _farthest(patrol, player.position)
 	enemy.visible = true
 	enemy.process_mode = Node.PROCESS_MODE_INHERIT
+
+
+# La ouija va en la planta baja, cerca del centro; los recuerdos, repartidos por las tres.
+func _add_objectives(nm: NavigationMesh) -> void:
+	var verts := nm.get_vertices()
+	var spots: Array[Vector3] = []
+	var center := Vector3(-40.0, 0.0, -129.0)
+	var ouija := Vector3.INF
+	for p in nm.get_polygon_count():
+		var poly := nm.get_polygon(p)
+		var c := Vector3.ZERO
+		for i in poly:
+			c += verts[i]
+		c /= poly.size()
+		if c.x > -56.5 and c.x < -23.0 and c.z > -137.5 and c.z < -120.0 and c.y < 5.0:
+			spots.append(c)
+			if absf(c.y) < 0.3 and c.distance_to(center) < ouija.distance_to(center):
+				ouija = c
+	spots.push_front(ouija)
+	var chosen := _spread(spots, 6)
+	chosen.pop_front()
+	var goals := Objetivos.new()
+	goals.name = "objetivos"
+	add_child(goals)
+	goals.iniciar(self, player.get_node("player_ui"), ouija, chosen)
 
 
 func _farthest(points: Array[Node3D], from: Vector3) -> Vector3:
