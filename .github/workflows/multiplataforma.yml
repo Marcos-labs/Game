@@ -2,7 +2,7 @@ name: Compilar PC, web y Android
 
 on:
   push:
-    branches: [multiplataforma-online]
+    branches: [main, online-web]
   workflow_dispatch:
 
 jobs:
@@ -27,7 +27,6 @@ jobs:
           mkdir -p $dir && unzip -qj t.tpz -d $dir
       - name: Preparar proyecto
         run: |
-          sed -i 's|^\[rendering\]|[rendering]\n\ntextures/vram_compression/import_etc2_astc=true|' project.godot
           cat > export_presets.cfg <<'CFG'
           [preset.0]
           name="Windows"

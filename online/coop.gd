@@ -1,6 +1,6 @@
 extends CanvasLayer
 const CasaOnline = preload("res://online/casa_online.gd")
-## Cooperativo online por WebSocket (relay: server/relay.py de la rama movil-multijugador).
+## Cooperativo online por WebSocket (relay: server/relay.py).
 ## El anfitrión mueve al monstruo; los demás reciben su posición.
 
 const SERVER := "wss://pointy-earthen-museum.ngrok-free.dev/ws"
