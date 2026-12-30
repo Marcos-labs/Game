@@ -1,23 +1,23 @@
 extends Node
-## Objetivos de BLASFEMO: ouija, cinco recuerdos y la respuesta final.
-## Los textos son provisionales hasta tener los diálogos definitivos (ES/EN) y el audio.
+## Objetivos de BLASFEMO: la ouija, los fragmentos de contexto y la pregunta final.
 
 const Objetivo = preload("res://script/objetivo.gd")
 
-# [título, texto]. Sugieren el pasado sin cerrar qué ocurrió.
-const RECUERDOS := [
-	["El Negador", "«No pasó nada. Estaba bien cuando nos fuimos.\nLo he repetido tantas veces que casi me lo creo.»"],
-	["El Bufón", "Una foto de los cinco riéndose.\nDetrás: «Hice un chiste para no oír que llamaba otra vez.»"],
-	["El Racional", "«Había explicaciones de sobra para no volver.\nAnoté cuatro. Ninguna explica por qué las necesitaba.»"],
-	["El Cobarde", "«Vi la puerta. Pude abrirla.\nNo dije nada, y callar también fue decidir.»"],
-	["El Culpable", "Una grabación cortada: «Ustedes no se acuerdan.\nYo sí. Sé quién fue el último en mirar atrás.»"],
+# Huecos para las notas. Los textos y el audio los entrega el autor.
+const FRAGMENTOS := [
+	"[Nota 1: texto pendiente]",
+	"[Nota 2: texto pendiente]",
+	"[Nota 3: texto pendiente]",
+	"[Nota 4: texto pendiente]",
+	"[Nota 5: texto pendiente]",
 ]
 
 var nivel: Node3D
 var ui: Node
 var ouija: StaticBody3D
+var remoto: Node  # casa_online.gd cuando se juega en cooperativo
 var encontrados := 0
-var fase := 0  # 0: ouija, 1: recuerdos, 2: volver, 3: final
+var fase := 0  # 0: ouija, 1: explorar, 2: volver, 3: final
 var panel := Label.new()
 var aviso := 0
 
@@ -38,7 +38,7 @@ func iniciar(level: Node3D, player_ui: Node, suelo_ouija: Vector3, suelos: Array
 	capa.add_child(panel)
 
 	ouija = _crear("ouija", suelo_ouija, Vector3(0.7, 0.05, 0.5), Color(0.55, 0.12, 0.08))
-	for i in mini(RECUERDOS.size(), suelos.size()):
+	for i in mini(FRAGMENTOS.size(), suelos.size()):
 		var r := _crear("recuerdo_%d" % i, suelos[i], Vector3(0.28, 0.36, 0.04), Color(0.85, 0.78, 0.55))
 		r.set_meta("indice", i)
 		r.visible = false
@@ -81,36 +81,39 @@ func _crear(nombre: String, suelo: Vector3, medida: Vector3, color: Color) -> St
 
 
 func _usar(objeto: StaticBody3D) -> void:
+	if remoto:
+		remoto.usar(str(objeto.name))
+	else:
+		aplicar(str(objeto.name))
+
+
+# `quien` es el nombre del jugador en el modo online.
+func aplicar(nombre: String, quien := "") -> void:
+	var objeto: StaticBody3D = nivel.get_node_or_null(nombre)
+	if objeto == null:
+		return
 	if objeto == ouija:
 		if fase == 0:
 			fase = 1
-			_mostrar("El tablero se mueve solo.\n\n«¿POR QUÉ ME DEJARON?»", 6.0)
-			for i in RECUERDOS.size():
+			_mostrar(("«¿POR QUÉ ME DEJARON?»\n\n%s" % quien).strip_edges(), 6.0)
+			for i in FRAGMENTOS.size():
 				var r: StaticBody3D = nivel.get_node_or_null("recuerdo_%d" % i)
 				if r:
 					r.visible = true
 					r.collision_layer = 2
-			_tarea_recuerdos()
-			nivel.despertar_monstruo()
-		elif fase == 1:
-			_mostrar("«TODAVÍA NO RECUERDAN.»", 3.0)
+			ui.set_task("Descubre qué pasó en la casa")
+			if remoto == null or remoto.es_anfitrion():
+				nivel.despertar_monstruo()
 		elif fase == 2:
 			_final()
-	elif fase == 1:
-		var dato: Array = RECUERDOS[objeto.get_meta("indice")]
-		_mostrar("%s\n\n%s" % dato, 7.0)
+	elif fase == 1 and objeto.visible:
+		_mostrar(FRAGMENTOS[objeto.get_meta("indice")], 7.0)
 		objeto.visible = false
 		objeto.collision_layer = 0
 		encontrados += 1
-		if encontrados == RECUERDOS.size():
+		if encontrados == FRAGMENTOS.size():
 			fase = 2
-			ui.set_task("Vuelve a la ouija y respóndele")
-		else:
-			_tarea_recuerdos()
-
-
-func _tarea_recuerdos() -> void:
-	ui.set_task("Recupera los recuerdos: %d/%d" % [encontrados, RECUERDOS.size()])
+			ui.set_task("Vuelve a la ouija")
 
 
 func _mostrar(texto: String, segundos: float) -> void:
@@ -125,10 +128,12 @@ func _mostrar(texto: String, segundos: float) -> void:
 func _final() -> void:
 	fase = 3
 	ui.set_task("")
+	if remoto:
+		remoto.terminado = true
 	nivel.enemy.process_mode = Node.PROCESS_MODE_DISABLED
 	nivel.enemy.visible = false
 	aviso += 1
-	panel.text = "Cinco nombres. Cinco versiones.\nPor primera vez, ninguno las defiende.\n\n«¿ALGUNO DE USTEDES ES INOCENTE?»"
+	panel.text = "«¿ALGUNO DE USTEDES ES INOCENTE?»"
 	await get_tree().create_timer(9.0, false).timeout
 	Input.set_mouse_mode(Input.MOUSE_MODE_VISIBLE)
 	get_tree().change_scene_to_file("res://ui/main_menu.tscn")
