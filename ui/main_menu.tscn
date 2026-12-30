@@ -83,6 +83,17 @@ theme_override_font_sizes/font_size = 40
 theme_override_styles/normal = SubResource("StyleBoxEmpty_arv2f")
 text = "Quit Game"
 
+[node name="house" type="Button" parent="."]
+offset_left = 40.0
+offset_top = 560.0
+offset_right = 400.0
+offset_bottom = 620.0
+theme_override_colors/font_color = Color(0.8784314, 0.72156864, 0.72156864, 1)
+theme_override_fonts/font = ExtResource("3_8uxxo")
+theme_override_font_sizes/font_size = 40
+theme_override_styles/normal = SubResource("StyleBoxEmpty_arv2f")
+text = "Casa Abandonada"
+
 [node name="Sprite2D2" type="Sprite2D" parent="." unique_id=439718299]
 position = Vector2(626.5, 0)
 scale = Vector2(1.2066666, 1)
@@ -107,6 +118,7 @@ visible = false
 [connection signal="pressed" from="settings" to="." method="open_settings"]
 [connection signal="pressed" from="control" to="." method="open_control"]
 [connection signal="pressed" from="quit" to="." method="quit_game"]
+[connection signal="pressed" from="house" to="." method="start_house"]
 [connection signal="pressed" from="settings2/Button" to="." method="exit_settings"]
 [connection signal="pressed" from="controls/Button" to="." method="close_control"]
 [connection signal="pressed" from="Credits/Button" to="." method="exit_credit"]
