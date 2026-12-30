@@ -1,0 +1,205 @@
+name: A-Loan - Releases automáticas
+
+on:
+  push:
+    branches:
+      - releases-aloan
+
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: a-loan-release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    name: Compilar y publicar
+    runs-on: ubuntu-latest
+
+    env:
+      GODOT: 4.6-stable
+
+    steps:
+      - name: Descargar repositorio
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Configurar Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Instalar Blender
+        run: |
+          sudo snap install blender --classic
+
+      - name: Instalar Godot y export templates
+        shell: bash
+        run: |
+          BASE="https://github.com/godotengine/godot/releases/download/$GODOT"
+
+          curl -fsSL "$BASE/Godot_v${GODOT}_linux.x86_64.zip" -o godot.zip
+          curl -fsSL "$BASE/Godot_v${GODOT}_export_templates.tpz" -o templates.tpz
+
+          unzip -q godot.zip
+          sudo mv "Godot_v${GODOT}_linux.x86_64" /usr/local/bin/godot
+          sudo chmod +x /usr/local/bin/godot
+
+          mkdir -p "$HOME/.local/share/godot/export_templates/4.6.stable"
+          unzip -q templates.tpz -d "$HOME/.local/share/godot/export_templates/4.6.stable"
+
+          godot --version
+
+      - name: Preparar presets de exportación
+        shell: bash
+        run: |
+          cat > export_presets.cfg <<'CFG'
+          [preset.0]
+          name="Windows"
+          platform="Windows Desktop"
+          runnable=false
+          dedicated_server=false
+          custom_features=""
+          export_filter="all_resources"
+          include_filter=""
+          exclude_filter=""
+          export_path=""
+          encryption_include_filters=""
+          encryption_exclude_filters=""
+          encrypt_pck=false
+          encrypt_directory=false
+          script_export_mode=2
+
+          [preset.0.options]
+          binary_format/embed_pck=true
+          binary_format/architecture="x86_64"
+          texture_format/s3tc_bptc=true
+          texture_format/etc2_astc=false
+
+          [preset.1]
+          name="Web"
+          platform="Web"
+          runnable=false
+          dedicated_server=false
+          custom_features=""
+          export_filter="all_resources"
+          include_filter=""
+          exclude_filter=""
+          export_path=""
+          encryption_include_filters=""
+          encryption_exclude_filters=""
+          encrypt_pck=false
+          encrypt_directory=false
+          script_export_mode=2
+
+          [preset.1.options]
+          variant/thread_support=false
+          vram_texture_compression/for_mobile=true
+
+          [preset.2]
+          name="Android"
+          platform="Android"
+          runnable=false
+          dedicated_server=false
+          custom_features=""
+          export_filter="all_resources"
+          include_filter=""
+          exclude_filter=""
+          export_path=""
+          encryption_include_filters=""
+          encryption_exclude_filters=""
+          encrypt_pck=false
+          encrypt_directory=false
+          script_export_mode=2
+
+          [preset.2.options]
+          architectures/arm64-v8a=true
+          permissions/internet=true
+          package/unique_name="com.marcoslabs.aloan"
+          CFG
+
+      - name: Preparar entorno Godot y Android
+        shell: bash
+        run: |
+          mkdir -p build/windows build/web
+
+          godot --headless --editor --path . --quit
+
+          SETTINGS=$(find "$HOME/.config/godot" -name 'editor_settings-4*.tres' -print -quit)
+
+          if [ -z "$SETTINGS" ]; then
+            echo "No se encontró editor_settings de Godot"
+            exit 1
+          fi
+
+          cat >> "$SETTINGS" <<EOF
+          filesystem/import/blender/blender_path = "/snap/bin/blender"
+          export/android/android_sdk_path = "$ANDROID_HOME"
+          export/android/java_sdk_path = "$JAVA_HOME"
+          export/android/debug_keystore = "$HOME/debug.keystore"
+          export/android/debug_keystore_user = "androiddebugkey"
+          export/android/debug_keystore_pass = "android"
+          EOF
+
+          keytool -genkeypair \
+            -keystore "$HOME/debug.keystore" \
+            -storepass android \
+            -keypass android \
+            -alias androiddebugkey \
+            -dname "CN=Android Debug,O=Android,C=US" \
+            -keyalg RSA \
+            -keysize 2048 \
+            -validity 10000
+
+      - name: Importar recursos
+        run: |
+          godot --headless --path . --import
+
+      - name: Exportar Windows
+        run: |
+          godot --headless --path . --export-release Windows build/windows/A-Loan.exe
+          test -s build/windows/A-Loan.exe
+
+      - name: Exportar Web
+        run: |
+          godot --headless --path . --export-release Web build/web/index.html
+          test -s build/web/index.html
+
+      - name: Exportar Android
+        run: |
+          godot --headless --path . --export-debug Android build/A-Loan-Android.apk
+          test -s build/A-Loan-Android.apk
+
+      - name: Empaquetar Windows y Web
+        run: |
+          cd build
+
+          zip -qr A-Loan-Windows.zip windows/
+          zip -qr A-Loan-Web.zip web/
+
+          cd ..
+
+      - name: Generar versión
+        id: version
+        shell: bash
+        run: |
+          VERSION="v1.0.${GITHUB_RUN_NUMBER}"
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "Release: $VERSION"
+
+      - name: Publicar GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release create "${{ steps.version.outputs.version }}" \
+            build/A-Loan-Windows.zip \
+            build/A-Loan-Android.apk \
+            build/A-Loan-Web.zip \
+            --title "A-Loan ${{ steps.version.outputs.version }}" \
+            --generate-notes \
+            --verify-tag=false
