@@ -8,7 +8,11 @@ extends RayCast3D
 func _physics_process(delta: float) -> void:
 	if is_colliding():
 		var hit = get_collider()
-		if hit.name == "safe":
+		if hit.is_in_group("objetivo"):
+			crosshair.visible = true
+			if Input.is_action_just_pressed("interact"):
+				hit.interact()
+		elif hit.name == "safe":
 			if !crosshair.visible:
 				crosshair.visible = true
 			if Input.is_action_just_pressed("interact"):

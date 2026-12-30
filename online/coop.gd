@@ -1,4 +1,5 @@
 extends CanvasLayer
+const CasaOnline = preload("res://online/casa_online.gd")
 ## Cooperativo online por WebSocket (relay: server/relay.py de la rama movil-multijugador).
 ## El anfitrión mueve al monstruo; los demás reciben su posición.
 
@@ -8,6 +9,9 @@ var first := {}
 var me := 0
 var host := 0
 var mates := {}
+var nombres := {}  # id -> nombre del jugador
+var casa: Node
+var apodo := LineEdit.new()
 var world: Node
 var tick := 0.0
 var panel := VBoxContainer.new()
@@ -29,11 +33,14 @@ func _ready() -> void:
 	add_child(panel)
 	url.text = SERVER
 	code.placeholder_text = "Código de sala"
-	for c in [url, code, info]:
+	apodo.placeholder_text = "Tu nombre"
+	apodo.max_length = 14
+	for c in [url, apodo, code, info]:
 		panel.add_child(c)
 	_button("Crear sala", func(): _open({"t": "create"}))
 	_button("Unirse", func(): _open({"t": "join", "code": code.text.to_upper().strip_edges()}))
-	_button("Empezar (anfitrión)", _start)
+	_button("Empezar: casa abandonada (anfitrión)", _start.bind("casa"))
+	_button("Empezar: nivel original (anfitrión)", _start.bind("world"))
 
 func _button(text: String, action: Callable) -> void:
 	var b := Button.new()
@@ -43,7 +50,8 @@ func _button(text: String, action: Callable) -> void:
 
 func _open(msg: Dictionary) -> void:
 	_leave("Conectando...")
-	msg.merge({"v": 1, "name": "jugador"})
+	var mio := apodo.text.strip_edges()
+	msg.merge({"v": 1, "name": mio if mio != "" else "jugador"})
 	first = msg
 	ws = WebSocketPeer.new()
 	if not OS.has_feature("web"):
@@ -57,6 +65,13 @@ func _leave(why: String) -> void:
 	ws = null
 	me = 0
 	info.text = why
+	if is_instance_valid(casa):
+		var cortada: bool = not casa.terminado
+		casa.queue_free()
+		casa = null
+		if cortada:
+			Input.set_mouse_mode(Input.MOUSE_MODE_VISIBLE)
+			get_tree().change_scene_to_file("res://ui/main_menu.tscn")
 
 func _raw(d: Dictionary) -> void:
 	if ws and ws.get_ready_state() == WebSocketPeer.STATE_OPEN:
@@ -65,15 +80,16 @@ func _raw(d: Dictionary) -> void:
 func _send(d: Dictionary, to := 0) -> void:
 	_raw({"t": "msg", "to": to, "d": d})
 
-func _start() -> void:
+func _start(nivel: String) -> void:
 	if me != 0 and me == host:
 		_raw({"t": "lock", "on": true})
-		_send({"k": "start"})
-		_play()
+		_send({"k": "start", "l": nivel})
+		_play(nivel)
 
-func _play() -> void:
+func _play(nivel: String) -> void:
 	panel.visible = false
-	get_tree().change_scene_to_file("res://scenes/world.tscn")
+	var escena := "abandoned_house" if nivel == "casa" else "world"
+	get_tree().change_scene_to_file("res://scenes/%s.tscn" % escena)
 
 func _process(delta: float) -> void:
 	var scene := get_tree().current_scene
@@ -96,6 +112,17 @@ func _process(delta: float) -> void:
 		if d is Dictionary:
 			_handle(d)
 	if me == 0 or scene == null:
+		return
+	if scene.name == "casa":
+		get_tree().paused = false  # online no se puede pausar a los demás
+		if not is_instance_valid(casa):
+			casa = CasaOnline.new()
+			add_child(casa)
+			casa.iniciar(self, scene)
+		return
+	if is_instance_valid(casa):  # la partida en la casa ha terminado
+		casa.terminado = true
+		_leave("Partida terminada")
 		return
 	if scene.name != "world":
 		if world and scene.name == "ending":
@@ -172,10 +199,14 @@ func _handle(m: Dictionary) -> void:
 		"joined":
 			me = int(m.id)
 			host = int(m.host)
+			_apuntar(m.players)
 			info.text = "Sala %s · %d jugador(es)" % [m.code, m.players.size()]
 		"players":
+			_apuntar(m.players)
 			info.text = info.text.get_slice(" · ", 0) + " · %d jugador(es)" % m.players.size()
 			var left := int(m.get("left", 0))
+			if is_instance_valid(casa) and left != 0:
+				casa.fuera(left)
 			if mates.has(left):
 				mates[left].queue_free()
 				mates.erase(left)
@@ -186,7 +217,10 @@ func _handle(m: Dictionary) -> void:
 
 func _message(from: int, d: Dictionary) -> void:
 	if d.k == "start":
-		_play()
+		_play(d.get("l", "world"))
+		return
+	if is_instance_valid(casa):
+		casa.mensaje(from, d)
 		return
 	if not is_instance_valid(world):
 		return
@@ -240,3 +274,8 @@ func _use(hit: Node) -> void:
 			hit.get_parent().interact()
 		"key":
 			hit.pickup_key()
+
+func _apuntar(lista: Array) -> void:
+	nombres = {}
+	for j in lista:
+		nombres[int(j.id)] = str(j.name)
