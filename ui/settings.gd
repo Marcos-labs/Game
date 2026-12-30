@@ -5,7 +5,7 @@ var player_head
 
 
 func _ready() -> void:
-	if get_tree().current_scene.name == "world":
+	if get_tree().current_scene.name in ["world", "casa"]:
 		player_head = get_tree().current_scene.get_node("player/fp_camera")
 
 

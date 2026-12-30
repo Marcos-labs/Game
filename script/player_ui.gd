@@ -1,8 +1,8 @@
 extends Control
 
-@onready var safe_anim = get_tree().current_scene.get_node("game_house/safe/AnimationPlayer") # node for safe animation
+@onready var safe_anim = get_tree().current_scene.get_node_or_null("game_house/safe/AnimationPlayer") # node for safe animation
 @onready var rng = RandomNumberGenerator.new() # generate new random numbers for safe passcode
-@onready var code_paper = get_tree().current_scene.get_node("code_paper") # node for code password
+@onready var code_paper = get_tree().current_scene.get_node_or_null("code_paper") # node for code password
 
 var safe_password
 
@@ -19,14 +19,15 @@ func _ready() -> void:
 	$pause_menu.visible = false
 	$settings.visible = false # make the settings value visibility disable
 	$controls.visible = false # makes the controls visibility disable
-	set_task("Ring the door bell")
+	set_task("Ring the door bell" if code_paper else "Explora la casa. No dejes que te vea")
 	
 	var p1 = rng.randi_range(0,9)
 	var p2 = rng.randi_range(0,9)
 	var p3 = rng.randi_range(0,9)
 	var p4 = rng.randi_range(0,9)
 	safe_password = str(p1) + str(p2) + str(p3) + str(p4)
-	code_paper.get_node("code_text").mesh.text = safe_password # safe password ko visible krega mesh m 
+	if code_paper:
+		code_paper.get_node("code_text").mesh.text = safe_password # safe password ko visible krega mesh m 
 	print(safe_password)
 	await get_tree().create_timer(1.0,false).timeout
 	$fade_ui.visible = false

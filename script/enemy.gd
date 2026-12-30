@@ -11,6 +11,7 @@ var destination
 var chasing = false
 var killed = false
 var destination_value
+var waiting = false
 
 var last_position = Vector3.ZERO
 var stuck_timer = 0.0
@@ -41,9 +42,14 @@ func _on_footstep():
 
 
 func _on_destination_reached():
+	# La señal puede repetirse cada fotograma: solo una espera a la vez.
+	if waiting or chasing:
+		return
+	waiting = true
 	monster.play_idle()
 	footstep.stop()
-	await get_tree().create_timer(3.0).timeout
+	await get_tree().create_timer(3.0, false).timeout
+	waiting = false
 	pick_destination(destination_value)
 
 

@@ -29,7 +29,7 @@ func _ready() -> void:
 
 func _process(_d: float) -> void:
 	var scene := get_tree().current_scene
-	var playing := scene != null and scene.name == "world" and not get_tree().paused
+	var playing := scene != null and scene.name in ["world", "casa"] and not get_tree().paused
 	Input.emulate_mouse_from_touch = not playing
 	var s := get_viewport().get_visible_rect().size
 	for b in get_children():

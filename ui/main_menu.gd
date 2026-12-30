@@ -35,6 +35,9 @@ func close_controls():
 func start_game():
 	get_tree().change_scene_to_file("res://scenes/warning.tscn")
 	
+func start_house():
+	get_tree().change_scene_to_file("res://scenes/abandoned_house.tscn")
+	
 func quit_game():
 	get_tree().quit()
 
