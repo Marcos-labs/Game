@@ -1,6 +1,6 @@
 extends CanvasLayer
 const CasaOnline = preload("res://online/casa_online.gd")
-## Cooperativo online por WebSocket (relay: server/relay.py de la rama movil-multijugador).
+## Cooperativo online por WebSocket (relay: server/relay.py).
 ## El anfitrión mueve al monstruo; los demás reciben su posición.
 
 const SERVER := "wss://pointy-earthen-museum.ngrok-free.dev/ws"
@@ -39,8 +39,7 @@ func _ready() -> void:
 		panel.add_child(c)
 	_button("Crear sala", func(): _open({"t": "create"}))
 	_button("Unirse", func(): _open({"t": "join", "code": code.text.to_upper().strip_edges()}))
-	_button("Empezar: casa abandonada (anfitrión)", _start.bind("casa"))
-	_button("Empezar: nivel original (anfitrión)", _start.bind("world"))
+	_button("Empezar (anfitrión)", _start.bind("casa"))
 
 func _button(text: String, action: Callable) -> void:
 	var b := Button.new()

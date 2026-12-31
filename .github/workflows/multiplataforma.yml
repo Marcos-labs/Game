@@ -2,8 +2,11 @@ name: Compilar PC, web y Android
 
 on:
   push:
-    branches: [multiplataforma-online]
+    branches: [main, online-web]
   workflow_dispatch:
+
+permissions:
+  contents: write
 
 jobs:
   build:
@@ -27,7 +30,6 @@ jobs:
           mkdir -p $dir && unzip -qj t.tpz -d $dir
       - name: Preparar proyecto
         run: |
-          sed -i 's|^\[rendering\]|[rendering]\n\ntextures/vram_compression/import_etc2_astc=true|' project.godot
           cat > export_presets.cfg <<'CFG'
           [preset.0]
           name="Windows"
@@ -66,11 +68,21 @@ jobs:
       - name: Exportar
         run: |
           mkdir -p build/windows build/web && touch build/.gdignore
-          godot --headless --import
+          godot --headless --import 2>&1 | tee import.log
+          ! grep -q "Error importing" import.log
           godot --headless --export-release Windows build/windows/A-Loan.exe
           godot --headless --export-release Web build/web/index.html
           godot --headless --export-debug Android build/A-Loan.apk
           test -s build/windows/A-Loan.exe && test -s build/web/index.pck && test -s build/A-Loan.apk
+      - name: Publicar release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          (cd build/windows && zip -qr ../A-Loan-Windows.zip .)
+          (cd build/web && zip -qr ../A-Loan-Web.zip .)
+          gh release create "v1.0.${{ github.run_number }}" build/A-Loan.apk build/A-Loan-Windows.zip build/A-Loan-Web.zip \
+            --title "A-Loan v1.0.${{ github.run_number }}" --target "$GITHUB_SHA" --latest \
+            --notes "Android: A-Loan.apk. Windows: A-Loan-Windows.zip (descomprimir y abrir A-Loan.exe)."
       - uses: actions/upload-artifact@v4
         with:
           name: A-Loan

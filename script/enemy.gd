@@ -154,4 +154,7 @@ func pick_destination(dont_choose = null):
 
 
 func update_target_location():
-	nav.target_position = destination.global_transform.origin
+	# Recalcular la ruta cuesta: solo cuando el objetivo se ha movido de verdad.
+	var goal: Vector3 = destination.global_transform.origin
+	if nav.target_position.distance_squared_to(goal) > 0.25:
+		nav.target_position = goal

@@ -10,6 +10,7 @@ extends CanvasLayer
 
 
 func _ready() -> void:
+	($house as Button).hide()  # "Start Game" ya lleva a la casa abandonada
 	# Online y controles táctiles: se crean una vez y sobreviven al cambiar de escena.
 	for path in ["res://online/coop.gd", "res://mobile/touch.gd"]:
 		var id: String = path.get_file().get_basename()

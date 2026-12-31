@@ -17,7 +17,7 @@ compatibility/default_parent_skeleton_in_mesh_instance_3d=true
 config/name="A-Loan (Github)"
 run/main_scene="uid://cpkoq6xecpnos"
 config/features=PackedStringArray("4.6", "Forward Plus")
-run/low_processor_mode=true
+run/low_processor_mode=false
 config/icon="uid://cc8dtccvifrn8"
 
 [display]
@@ -83,4 +83,5 @@ run={
 
 [rendering]
 
+textures/vram_compression/import_etc2_astc=true
 occlusion_culling/use_occlusion_culling=true
