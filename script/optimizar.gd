@@ -1,5 +1,5 @@
 ## Agrupa las mallas fijas de la casa para reducir draw calls y crea oclusores.
-## Las colisiones no cambian: los nodos originales se quedan, solo sueltan su malla.
+## Los nodos originales se quedan (solo sueltan su malla); las colisiones se juntan por trozos.
 
 const CELDA := Vector3(6.0, 3.5, 6.0)  # trozos pequeños para que siga habiendo culling
 const LEJOS := 30.0  # los trozos pequeños dejan de dibujarse a esta distancia
@@ -7,6 +7,8 @@ const PARED := 2.5  # tamaño mínimo de una malla para tapar lo que hay detrás
 
 
 static func casa(house: Node3D) -> void:
+	_equipo_modesto(house)
+	_juntar_colisiones(house)
 	var lotes := {}  # clave -> [SurfaceTool, material, sombra]
 	var hechas: Array[MeshInstance3D] = []
 	var vertices := PackedVector3Array()
@@ -48,6 +50,42 @@ static func casa(house: Node3D) -> void:
 		oclusor.occluder = forma
 		house.add_child(oclusor)
 		oclusor.global_transform = Transform3D.IDENTITY
+
+
+# Un cuerpo por trozo de casa en vez de uno por pieza: menos trabajo para la física.
+static func _juntar_colisiones(house: Node3D) -> void:
+	var trozos := {}  # celda -> caras
+	for body: StaticBody3D in house.find_children("*", "StaticBody3D", true, false):
+		if not body.is_in_group("house_nav"):
+			continue
+		var shape := body.get_child(0) as CollisionShape3D
+		var caras := shape.global_transform * (shape.shape as ConcavePolygonShape3D).get_faces()
+		if caras.is_empty():
+			continue
+		var celda := (caras[0] / CELDA).floor()
+		var lista: PackedVector3Array = trozos.get(celda, PackedVector3Array())
+		lista.append_array(caras)
+		trozos[celda] = lista
+		body.queue_free()
+	for caras in trozos.values():
+		var forma := ConcavePolygonShape3D.new()
+		forma.backface_collision = true
+		forma.set_faces(caras)
+		var shape := CollisionShape3D.new()
+		shape.shape = forma
+		var body := StaticBody3D.new()
+		body.add_to_group("house_nav")
+		body.add_child(shape)
+		house.add_child(body)
+		body.global_transform = Transform3D.IDENTITY
+
+
+# Con menos de 6 GB de RAM el 3D se dibuja al 75 %; los textos siguen nítidos.
+# (El navegador no informa la memoria, así que en web no cambia nada.)
+static func _equipo_modesto(house: Node3D) -> void:
+	var ram: int = OS.get_memory_info().get("physical", -1)
+	if ram > 0 and ram < 6 * 1024 * 1024 * 1024:
+		house.get_viewport().scaling_3d_scale = 0.75
 
 
 # Solo mallas opacas, visibles, sin huesos y sin escala en espejo.
