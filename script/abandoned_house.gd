@@ -24,6 +24,8 @@ func _ready() -> void:
 	Parts.add_collisions(house)
 	_add_night()
 	_add_lamps(house)
+	Parts.merge(house)  # después de las colisiones y las lámparas, que usan las piezas sueltas
+	_limit_resolution()
 	_add_fence()
 	_add_sound()
 	var region := NavigationRegion3D.new()
@@ -58,7 +60,18 @@ func _add_night() -> void:
 	moon.light_color = Color(0.55, 0.65, 1.0)
 	moon.light_energy = 0.25
 	moon.shadow_enabled = true
+	# La luna es tenue: con un mapa de sombra basta y no se redibuja la casa cuatro veces.
+	moon.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
+	moon.directional_shadow_max_distance = 35.0
 	add_child(moon)
+
+
+# Las pantallas de móvil muy densas pedirían dibujar el 3D a más de 1080 líneas.
+func _limit_resolution() -> void:
+	var view := get_viewport()
+	var lines := mini(view.size.x, view.size.y)
+	if view.scaling_3d_scale >= 1.0 and lines > 1080:
+		view.scaling_3d_scale = 1080.0 / lines
 
 
 # Sube peldaños bajos (entradas y escaleras): el jugador original no sabe hacerlo.
