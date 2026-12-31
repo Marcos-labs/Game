@@ -161,6 +161,9 @@ func _add_player() -> void:
 	shape.shape.radius = 0.3
 	player.floor_snap_length = 0.4
 	add_child(player)
+	var propio := Node.new()
+	propio.set_script(load("res://script/cuerpo_propio.gd"))
+	player.add_child(propio)
 	# El rayo de interacción también mira la capa 2 (objetos de historia).
 	(player.get_node("fp_camera/RayCast3D") as RayCast3D).collision_mask |= 2
 

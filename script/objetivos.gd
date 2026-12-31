@@ -136,4 +136,7 @@ func _final() -> void:
 	panel.text = "«¿ALGUNO DE USTEDES ES INOCENTE?»"
 	await get_tree().create_timer(9.0, false).timeout
 	Input.set_mouse_mode(Input.MOUSE_MODE_VISIBLE)
-	get_tree().change_scene_to_file("res://ui/main_menu.tscn")
+	if remoto:
+		remoto.net.terminar_partida()
+	else:
+		get_tree().change_scene_to_file("res://ui/main_menu.tscn")

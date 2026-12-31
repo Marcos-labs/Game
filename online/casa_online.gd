@@ -2,10 +2,11 @@ extends Node
 ## Casa Abandonada en cooperativo. El anfitrión decide todo: objetivos, monstruo y capturas.
 
 const Objetivo = preload("res://script/objetivo.gd")
+const Personaje = preload("res://script/personaje.gd")
 const RESCATE := 120.0  # segundos para rescatar a un atrapado
 const PROTEGIDO := 4.0  # calma para quien acaba de volver
 
-var net: CanvasLayer  # coop.gd
+var net: Node  # coop.gd
 var nivel: Node3D
 var objetivos: Node
 var player: CharacterBody3D
@@ -24,9 +25,12 @@ var sacrificio := 0  # por quién está a punto de dar la vida
 var sacrificio_hasta := 0
 var terminado := false
 var info := Label.new()
+var lista := Label.new()
+var destinos := {}  # nodo -> [posición, giro]: se llega suavemente, sin saltos
+var gestos := 0.0
 
 
-func iniciar(red: CanvasLayer, level: Node3D) -> void:
+func iniciar(red: Node, level: Node3D) -> void:
 	net = red
 	nivel = level
 	objetivos = level.get_node("objetivos")
@@ -34,7 +38,7 @@ func iniciar(red: CanvasLayer, level: Node3D) -> void:
 	player = level.get_node("player")
 	enemy = level.get_node("enemy")
 	(enemy.get_node("killcast/killcast") as RayCast3D).collision_mask = 0  # capturas solo aquí
-	for id in net.nombres:
+	for id in net.jugadores:
 		estado[id] = "vivo"
 	var capa := CanvasLayer.new()
 	add_child(capa)
@@ -45,6 +49,11 @@ func iniciar(red: CanvasLayer, level: Node3D) -> void:
 	info.add_theme_constant_override("outline_size", 8)
 	info.add_theme_color_override("font_outline_color", Color.BLACK)
 	capa.add_child(info)
+	lista.position = Vector2(24, 140 if get_tree().root.has_node("touch") else 24)
+	lista.add_theme_font_size_override("font_size", 20)
+	lista.add_theme_constant_override("outline_size", 8)
+	lista.add_theme_color_override("font_outline_color", Color.BLACK)
+	capa.add_child(lista)
 
 
 func es_anfitrion() -> bool:
@@ -52,7 +61,7 @@ func es_anfitrion() -> bool:
 
 
 func nombre(id: int) -> String:
-	return net.nombres.get(id, "jugador")
+	return net.nombre_de(id)
 
 
 # Lo llama objetivos.gd cuando este jugador usa la ouija o una nota.
@@ -74,6 +83,11 @@ func _pedir_objeto(id: int, objeto: String) -> void:
 func _process(delta: float) -> void:
 	if terminado or net.me == 0:
 		return
+	_suavizar(delta)
+	_pintar_lista()
+	gestos -= delta
+	if Input.is_action_just_pressed("interact"):
+		gestos = 0.4
 	var mio: String = estado.get(net.me, "vivo")
 	if mio != "vivo":
 		player.global_position = donde.get(net.me, player.global_position)
@@ -97,7 +111,10 @@ func _process(delta: float) -> void:
 		return
 	reloj = 0.0
 	if mio == "vivo":
-		net._send({"k": "pos", "p": net._pack(player)})
+		var bits := (1 if player.crouching else 0) | (0 if player.is_on_floor() else 2)
+		bits |= (4 if player.get_node("fp_camera/flashlight").visible else 0) | (8 if gestos > 0.0 else 0)
+		net._send({"k": "pos", "p": net._pack(player), "s": bits,
+			"v": Vector2(player.velocity.x, player.velocity.z).length(), "h": player.get_node("CollisionShape3D").shape.height})
 	if es_anfitrion():
 		net._send({"k": "enemy", "p": net._pack(enemy), "v": enemy.visible, "a": enemy.monster.anim.current_animation})
 
@@ -142,7 +159,7 @@ func _atrapar(id: int, pos: Vector3) -> void:
 	estado[id] = "atrapado"
 	donde[id] = pos
 	plazo[id] = RESCATE
-	forma = nombre(id)
+	forma = str(id)
 	_calmar()
 	# Se aleja para que el rescate sea posible.
 	enemy.global_position = nivel._farthest(nivel.patrol, pos)
@@ -165,7 +182,7 @@ func _rescatar(salvador: int, id: int) -> void:
 	estado[id] = "vivo"
 	seguro[id] = PROTEGIDO
 	plazo.erase(id)
-	if forma == nombre(id):
+	if forma == str(id):
 		forma = ""
 	if enemy.destination == player and estado.get(net.me) != "vivo":
 		_calmar()
@@ -217,23 +234,51 @@ func _disfrazar() -> void:
 		disfraz = null
 	enemy.monster.get_node("model").visible = forma == ""
 	if forma != "":
-		disfraz = _figura(forma, Color.WHITE)
+		disfraz = _figura(int(forma), -1.0)
 		enemy.add_child(disfraz)
 
 
-func _figura(texto: String, color: Color) -> Node3D:
-	var figura := MeshInstance3D.new()
-	var capsula := CapsuleMesh.new()
-	var mat := StandardMaterial3D.new()
-	mat.albedo_color = color
-	capsula.material = mat
-	figura.mesh = capsula
-	var letrero := Label3D.new()
-	letrero.text = texto
-	letrero.position.y = 1.3
-	letrero.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-	figura.add_child(letrero)
+# Un jugador con su personaje; el nodo está a la altura del centro de su cápsula.
+func _figura(id: int, pies: float) -> Node3D:
+	var figura := Node3D.new()
+	var modelo: Node3D = Personaje.crear(net.personaje_de(id))
+	modelo.name = "modelo"
+	modelo.position.y = pies
+	figura.add_child(modelo)
+	modelo.nombrar(nombre(id))
 	return figura
+
+
+func _suavizar(delta: float) -> void:
+	var t := 1.0 - exp(-14.0 * delta)
+	for nodo in destinos.keys():
+		if not is_instance_valid(nodo):
+			destinos.erase(nodo)
+			continue
+		var meta: Vector3 = destinos[nodo][0]
+		nodo.global_position = meta if nodo.global_position.distance_to(meta) > 4.0 else nodo.global_position.lerp(meta, t)
+		nodo.global_rotation.y = lerp_angle(nodo.global_rotation.y, destinos[nodo][1], t)
+		if nodo.has_meta("pos"):
+			var d: Dictionary = nodo.get_meta("pos")
+			var modelo: Node3D = nodo.get_node("modelo")
+			modelo.position.y = -float(d.h) / 2.0
+			var bits := int(d.s)
+			modelo.mover(float(d.v), bits & 1 != 0, bits & 2 != 0, bits & 4 != 0, delta)
+			if bits & 8 and Time.get_ticks_msec() > int(nodo.get_meta("gesto", 0)):
+				nodo.set_meta("gesto", Time.get_ticks_msec() + 900)
+				modelo.gesto()
+
+
+func _ir_hacia(nodo: Node3D, p: Array) -> void:
+	destinos[nodo] = [Vector3(p[0], p[1], p[2]), float(p[3])]
+
+
+func _pintar_lista() -> void:
+	var texto := "Sala %s\n" % net.codigo
+	for id in net.jugadores:
+		var e: String = estado.get(id, "vivo")
+		texto += "\n%s%s" % [nombre(id), "" if e == "vivo" else "  · " + e]
+	lista.text = texto
 
 
 func _cuerpo(id: int) -> StaticBody3D:
@@ -245,7 +290,9 @@ func _cuerpo(id: int) -> StaticBody3D:
 	var shape := CollisionShape3D.new()
 	shape.shape = CapsuleShape3D.new()
 	body.add_child(shape)
-	body.add_child(_figura(nombre(id), Color(0.5, 0.05, 0.05)))
+	var figura := _figura(id, -1.0)
+	figura.ready.connect(func(): figura.get_node("modelo").poner("Death01"))
+	body.add_child(figura)
 	body.usado.connect(func(_o): _tocar_cuerpo(id))
 	nivel.add_child(body)
 	return body
@@ -282,18 +329,25 @@ func fuera(id: int) -> void:
 
 func _muertos() -> void:
 	terminado = true
-	get_tree().change_scene_to_file("res://scenes/death.tscn")
+	info.text = "Nadie sobrevivió"
+	enemy.process_mode = Node.PROCESS_MODE_DISABLED
+	await get_tree().create_timer(5.0, false).timeout
+	net.terminar_partida()
 
 
 func mensaje(from: int, d: Dictionary) -> void:
 	var del_anfitrion: bool = from == net.host
 	match d.k:
 		"pos":
+			if not net.jugadores.has(from):
+				return
 			if not avatares.has(from):
-				avatares[from] = _figura(nombre(from), Color.WHITE)
+				avatares[from] = _figura(from, -1.0)
 				nivel.add_child(avatares[from])
 				avatares[from].visible = estado.get(from, "vivo") == "vivo"
-			net._place(avatares[from], d.p)
+				avatares[from].global_position = Vector3(d.p[0], d.p[1], d.p[2])
+			avatares[from].set_meta("pos", d)
+			_ir_hacia(avatares[from], d.p)
 		"usar":
 			if es_anfitrion():
 				_pedir_objeto(from, d.n)
@@ -310,7 +364,9 @@ func mensaje(from: int, d: Dictionary) -> void:
 					enemy.set_physics_process(false)
 					enemy.set_process(false)
 				enemy.visible = d.v
-				net._place(enemy, d.p)
+				if not destinos.has(enemy):
+					enemy.global_position = Vector3(d.p[0], d.p[1], d.p[2])
+				_ir_hacia(enemy, d.p)
 				if d.a != "" and enemy.monster.anim.current_animation != d.a:
 					enemy.monster.anim.play(d.a, 0.2)
 		"estado":
