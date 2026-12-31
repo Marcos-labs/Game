@@ -1,9 +1,12 @@
 ## Colisiones de la casa abandonada (lo usan el nivel y el horneado de navegación).
 
+const Optimizar = preload("res://script/optimizar.gd")
 const SKIP := ["Telarañas", "grass", "Vecindario", "Trash", "Alfombras", "Cylinder", "Cylinder_001", "Radio_001", "Ban", "Reseptor_Señal"]
 
 
 static func add_collisions(house: Node3D) -> void:
+	# Se agrupa después de que el nivel haya leído las mallas (lámparas).
+	Optimizar.casa.call_deferred(house)
 	for group in house.get_children():
 		if str(group.name) in SKIP:
 			continue

@@ -10,6 +10,9 @@ extends CanvasLayer
 
 
 func _ready() -> void:
+	# La casa se va leyendo en segundo plano mientras se está en el menú.
+	if OS.has_feature("threads"):
+		ResourceLoader.load_threaded_request("res://assets/house/abandoned_house.glb")
 	# Online y controles táctiles: se crean una vez y sobreviven al cambiar de escena.
 	for path in ["res://online/coop.gd", "res://mobile/touch.gd"]:
 		var id: String = path.get_file().get_basename()
