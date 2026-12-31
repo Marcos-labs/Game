@@ -31,6 +31,7 @@ transform = Transform3D(0.99999994, 0, 0, 0, 0.10202281, -1.1648473, 0, 2.619968
 script = ExtResource("2_qhqgy")
 
 [node name="flashlight" type="SpotLight3D" parent="fp_camera" unique_id=1411986269]
+visible = false
 light_energy = 5.0
 spot_range = 100.0
 spot_angle_attenuation = 3.0
