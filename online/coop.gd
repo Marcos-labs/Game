@@ -39,8 +39,7 @@ func _ready() -> void:
 		panel.add_child(c)
 	_button("Crear sala", func(): _open({"t": "create"}))
 	_button("Unirse", func(): _open({"t": "join", "code": code.text.to_upper().strip_edges()}))
-	_button("Empezar: casa abandonada (anfitrión)", _start.bind("casa"))
-	_button("Empezar: nivel original (anfitrión)", _start.bind("world"))
+	_button("Empezar (anfitrión)", _start.bind("casa"))
 
 func _button(text: String, action: Callable) -> void:
 	var b := Button.new()
