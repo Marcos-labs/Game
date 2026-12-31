@@ -35,9 +35,9 @@ func _on_footstep():
 		footstep.stop()
 		return
 	if chasing:
-		footstep.wait_time = 1.16 / 2.5  
+		footstep.wait_time = 1.16 / 3.2
 	else:
-		footstep.wait_time = 1.16 / 1.3  
+		footstep.wait_time = 1.16 / 1.6  
 	$scissorman/walk.play()
 
 
@@ -55,7 +55,7 @@ func _on_destination_reached():
 
 func _process(delta: float) -> void:
 	if !killed:
-		speed = 3.5 if chasing else 4.0  # chase speed alag
+		speed = 6.5 if chasing else 4.8  # más que andar (5) al perseguir: hay que correr
 
 		if chasing:
 			if chase_timer < 15.0:  #  15 se badhakar 25 seconds
@@ -81,7 +81,7 @@ func chase_player(chasecast: RayCast3D):
 				monster.play_run()
 				chasing = true
 				destination = player
-				footstep.wait_time = 1.16 / 2.5
+				footstep.wait_time = 1.16 / 3.2
 				if footstep.is_stopped():
 					footstep.start()
 
@@ -140,7 +140,7 @@ func check_stuck(delta):
 func pick_destination(dont_choose = null):
 	if !chasing and !killed:
 		monster.play_walk()
-		footstep.wait_time = 1.16 / 1.3
+		footstep.wait_time = 1.16 / 1.6
 		if footstep.is_stopped():
 			footstep.start()
 		var num = rng.randi_range(0, patrol_destination.size() - 1)

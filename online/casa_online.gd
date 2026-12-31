@@ -377,6 +377,9 @@ func mensaje(from: int, d: Dictionary) -> void:
 					donde[int(k)] = Vector3(v[1], v[2], v[3])
 				forma = d.f
 				_aplicar_estado()
+		"aparicion":
+			if del_anfitrion:
+				nivel.get_node("apariciones").jugar(d.d)
 		"susto":
 			if del_anfitrion:
 				enemy.get_node("jumpscare").play()

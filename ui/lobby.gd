@@ -71,11 +71,11 @@ func _tema() -> Theme:
 
 func _escenario() -> void:
 	var cuadro := TextureRect.new()
-	cuadro.texture = load("res://assets/textures/editor_screenshot_2026-05-13T213322.png")
+	cuadro.texture = load("res://assets/textures/portada.jpg")
 	cuadro.set_anchors_preset(PRESET_FULL_RECT)
 	cuadro.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	cuadro.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
-	cuadro.modulate = Color(0.32, 0.28, 0.34)
+	cuadro.modulate = Color(0.6, 0.55, 0.62)
 	cuadro.mouse_filter = MOUSE_FILTER_IGNORE
 	add_child(cuadro)
 	var fondo := SubViewportContainer.new()

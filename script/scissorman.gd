@@ -19,11 +19,11 @@ func play_idle() -> void:
 
 
 func play_walk() -> void:
-	anim.play(WALK, 0.2, 1.3)
+	anim.play(WALK, 0.2, 1.55)
 
 
 func play_run() -> void:
-	anim.play(RUN, 0.2, 1.2)
+	anim.play(RUN, 0.2, 1.7)
 
 
 func play_jumpscare() -> void:

@@ -51,7 +51,11 @@ func _ready() -> void:
 
 func _process(_d: float) -> void:
 	var scene := get_tree().current_scene
-	var playing := scene != null and scene.name in ["world", "casa"] and not get_tree().paused
+	var playing := scene != null and scene.name in ["world", "casa"] and not get_tree().paused and not _menu_abierto(scene)
+	if not playing and (stick != -1 or look != -1):  # que nada se quede pulsado detrás del menú
+		stick = -1
+		look = -1
+		_move(Vector2.ZERO)
 	Input.emulate_mouse_from_touch = not playing
 	var s := get_viewport().get_visible_rect().size
 	if stick == -1 or not playing:
@@ -66,6 +70,16 @@ func _process(_d: float) -> void:
 		var n: int = b.get_meta("slot")
 		b.position = Vector2(s.x - 80 - (n % 2) * 130, s.y - 80 - (n / 2) * 130) if n < 5 else Vector2(70, 70)
 		b.visible = playing
+
+# Online el juego no se detiene al pausar: se mira si hay un menú en pantalla.
+func _menu_abierto(scene: Node) -> bool:
+	var ui := scene.get_node_or_null("player/player_ui")
+	if ui == null:
+		return false
+	for menu in ["pause_menu", "settings", "controls", "safe_ui"]:
+		if ui.get_node(menu).visible:
+			return true
+	return false
 
 func _input(e: InputEvent) -> void:
 	var half := get_viewport().get_visible_rect().size.x * 0.4

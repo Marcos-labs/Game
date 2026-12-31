@@ -71,20 +71,20 @@ jobs:
           mkdir -p build/windows build/web && touch build/.gdignore
           godot --headless --import 2>&1 | tee import.log
           ! grep -q "Error importing" import.log
-          godot --headless --export-release Windows build/windows/A-Loan.exe
+          godot --headless --export-release Windows build/windows/BLASFEMO.exe
           godot --headless --export-release Web build/web/index.html
-          godot --headless --export-debug Android build/A-Loan.apk
-          test -s build/windows/A-Loan.exe && test -s build/web/index.pck && test -s build/A-Loan.apk
+          godot --headless --export-debug Android build/BLASFEMO.apk
+          test -s build/windows/BLASFEMO.exe && test -s build/web/index.pck && test -s build/BLASFEMO.apk
       - name: Publicar release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          (cd build/windows && zip -qr ../A-Loan-Windows.zip .)
-          (cd build/web && zip -qr ../A-Loan-Web.zip .)
-          gh release create "v1.0.${{ github.run_number }}" build/A-Loan.apk build/A-Loan-Windows.zip build/A-Loan-Web.zip \
-            --title "A-Loan v1.0.${{ github.run_number }}" --target "$GITHUB_SHA" --latest \
-            --notes "Android: A-Loan.apk. Windows: A-Loan-Windows.zip (descomprimir y abrir A-Loan.exe)."
+          (cd build/windows && zip -qr ../BLASFEMO-Windows.zip .)
+          (cd build/web && zip -qr ../BLASFEMO-Web.zip .)
+          gh release create "v1.0.${{ github.run_number }}" build/BLASFEMO.apk build/BLASFEMO-Windows.zip build/BLASFEMO-Web.zip \
+            --title "BLASFEMO v1.0.${{ github.run_number }}" --target "$GITHUB_SHA" --latest \
+            --notes "Android: BLASFEMO.apk. Windows: BLASFEMO-Windows.zip (descomprimir y abrir BLASFEMO.exe)."
       - uses: actions/upload-artifact@v4
         with:
-          name: A-Loan
+          name: BLASFEMO
           path: build/

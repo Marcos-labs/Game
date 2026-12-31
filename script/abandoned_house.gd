@@ -3,11 +3,14 @@ extends Node3D
 
 const Parts = preload("res://script/house_parts.gd")
 const Objetivos = preload("res://script/objetivos.gd")
+const Apariciones = preload("res://script/apariciones.gd")
 
 const SPAWN := Vector3(-31.0, 1.0, -114.0)
 const MONSTER_DELAY := 8.0  # segundos de calma tras usar la ouija
 const PATROL_POINTS := 16
 const LAMPS := 12
+const NIEBLA := 20.0  # más allá todo es negro y ni se dibuja
+const NEGRO := Color(0.006, 0.007, 0.012)
 const STEP_HEIGHT := 0.45
 
 var enemy: CharacterBody3D
@@ -39,19 +42,26 @@ func _ready() -> void:
 	_add_player()
 	_add_enemy(region.navigation_mesh)
 	_add_objectives(region.navigation_mesh)
+	var sustos := Apariciones.new()
+	sustos.name = "apariciones"
+	sustos.nivel = self
+	add_child(sustos)
 
 
 func _add_night() -> void:
 	var env := Environment.new()
 	env.background_mode = Environment.BG_COLOR
-	env.background_color = Color(0.015, 0.02, 0.04)
+	env.background_color = NEGRO
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	env.ambient_light_color = Color(0.22, 0.27, 0.42)
 	env.ambient_light_energy = 0.45
 	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
 	env.fog_enabled = true
-	env.fog_light_color = Color(0.05, 0.07, 0.11)
-	env.fog_density = 0.018
+	env.fog_mode = Environment.FOG_MODE_DEPTH
+	env.fog_light_color = NEGRO
+	env.fog_depth_begin = 3.0
+	env.fog_depth_end = NIEBLA
+	env.fog_depth_curve = 0.8
 	var world_env := WorldEnvironment.new()
 	world_env.environment = env
 	add_child(world_env)
@@ -164,6 +174,7 @@ func _add_player() -> void:
 	var propio := Node.new()
 	propio.set_script(load("res://script/cuerpo_propio.gd"))
 	player.add_child(propio)
+	(player.get_node("fp_camera") as Camera3D).far = NIEBLA + 1.0
 	# El rayo de interacción también mira la capa 2 (objetos de historia).
 	(player.get_node("fp_camera/RayCast3D") as RayCast3D).collision_mask |= 2
 
