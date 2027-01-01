@@ -11,6 +11,17 @@
 - En las notas el número es la versión de la lectura; con una basta (`nota_1_1.ogg`).
 - El juego no repite un audio hasta haber usado los demás. Cada jugador oye su idioma (se elige en Ajustes).
 
+## Eventos añadidos
+
+| Evento | Cuándo suena |
+|---|---|
+| `ruido_repetido` | Vuelve a sonar un ruido |
+| `me_mira` | El monstruo, quieto, te mira |
+| `monstruo_visto_otra` | Lo vuelves a ver |
+| `pasos_cesan` | Sigues agachado y el monstruo se ha alejado |
+
+Los audios de David Martin conservan su nombre original; su conexión está en `GUIA` dentro de `script/voces.gd`.
+
 ## Cuántas son
 
 41 eventos. Con 5 líneas por evento (1 en las 5 notas) son 185 audios por personaje y por idioma.

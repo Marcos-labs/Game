@@ -8,6 +8,25 @@ const Personaje = preload("res://script/personaje.gd")
 const AJUSTES := "user://voces.cfg"
 const MAXIMO := 20  # audios por evento
 
+# Audios de David Martin con su nombre original (voces/es/hombre), según la guía del autor.
+# Sin conectar porque el juego aún no tiene esa situación: 06, 17, 19, 23, 25 y 27.
+const GUIA := {
+	"susto_cara": ["01_susto_cara", "04_susto_cara_reaccion"],
+	"susto_puerta": ["02_susto_puerta"],
+	"sombra": ["03_susto_sombra", "05_figura_en_movimiento", "07_figura_pasillo"],
+	"ruido": ["08_ruido_golpe"],
+	"ruido_repetido": ["12_ruido_repetido"],
+	"pasos_cerca": ["09_pasos_cerca", "10_monstruo_caminando"],
+	"escondido": ["11_escondido_silencio", "14_monstruo_respira_fuera", "15_monstruo_busca_escondite", "16_suplica_escondite"],
+	"pasos_cesan": ["26_escondido_pasos_cesan"],
+	"monstruo_visto_otra": ["13_monstruo_visto", "20_movimiento_antinatural"],
+	"me_mira": ["18_monstruo_mira_fijamente"],
+	"persecucion": ["21_persecucion_detectado", "22_persecucion_huye", "24_grita_huyendo"],
+	"escape": ["28_escapa_recupera_aliento", "31_escapa_pasillo"],
+	"pedir_ayuda": ["29_pedir_ayuda"],
+	"atrapado": ["30_atrapado", "32_atrapado_reaccion"],
+}
+
 # evento: [pausa mínima en segundos, probabilidad, prioridad]
 const EVENTOS := {
 	"inicio": [999.0, 1.0, 0], "ouija": [999.0, 1.0, 2], "monstruo_despierta": [999.0, 1.0, 2],
@@ -26,6 +45,8 @@ const EVENTOS := {
 	"ultimo_vivo": [999.0, 1.0, 2],
 	"me_dejaron_solo": [45.0, 1.0, 1], "falta_alguien": [60.0, 0.8, 1], "reencuentro": [60.0, 1.0, 1],
 	"amigo_quieto": [60.0, 0.8, 0], "yo_quieto": [90.0, 0.8, 0], "a_oscuras": [90.0, 0.8, 0],
+	"ruido_repetido": [45.0, 0.9, 0], "me_mira": [40.0, 1.0, 2], "monstruo_visto_otra": [45.0, 0.8, 2],
+	"pasos_cesan": [60.0, 1.0, 1],
 	"linterna_on": [60.0, 0.3, 0], "linterna_off": [60.0, 0.4, 0], "subo_escaleras": [120.0, 0.8, 0],
 }
 
@@ -46,6 +67,7 @@ var _estaba_solo := false
 var _perseguido := false
 var _suelo_inicial := INF
 var _rescate_mio := 0  # id al que acabo de rescatar
+var _ruidos := 0  # ruidos que ha oído este jugador
 
 
 static func idioma() -> String:
@@ -94,6 +116,11 @@ func _audios(personaje: int, evento: String) -> Array:
 				if ResourceLoader.exists(ruta):
 					hay.append(ruta)
 					break
+		if quien == "hombre" and idioma() == "es":
+			for nombre in GUIA.get(evento, []):
+				var ruta := "res://voces/es/hombre/%s.mp3" % nombre
+				if ResourceLoader.exists(ruta):
+					hay.append(ruta)
 		if not hay.is_empty():
 			return hay
 	return []
@@ -173,7 +200,18 @@ func susto(d: Dictionary) -> void:
 				_mas_tarde(0.9, "susto_cara" if d.t == "cara" else "susto_puerta")
 		_:  # lo comenta quien esté más cerca
 			if _soy_el_mas_cercano(Vector3(d.de[0], d.de[1], d.de[2])):
-				_mas_tarde(1.2, "ruido" if d.t == "ruido" else "sombra")
+				var evento := "sombra"
+				if d.t == "ruido":
+					_ruidos += 1
+					evento = _o_si_no("ruido_repetido" if _ruidos > 1 and randf() < 0.5 else "ruido", "ruido")
+				elif d.t == "mirada":
+					evento = _o_si_no("me_mira", "sombra")
+				_mas_tarde(1.2, evento)
+
+
+# El evento pedido si este personaje tiene audio para él; si no, el genérico.
+func _o_si_no(evento: String, generico: String) -> String:
+	return generico if _audios(_mi_personaje(), evento).is_empty() else evento
 
 
 func objetivo(nombre: String, quien: String, fase: int) -> void:
@@ -297,7 +335,17 @@ func _monstruo(casa: Node, player: CharacterBody3D) -> void:
 	elif corre and lejos < 20.0:
 		decir("persiguen_amigo")
 	elif delante:
-		decir("disfraz_visto" if casa and casa.forma != "" else "monstruo_visto")
+		var quieto: bool = str(enemy.monster.anim.current_animation).ends_with("Idle")
+		if casa and casa.forma != "":
+			decir("disfraz_visto")
+		elif quieto and (-enemy.global_basis.z).dot(-hacia.normalized()) > 0.6:
+			decir(_o_si_no("me_mira", "monstruo_visto"))
+		elif not _ultima.has("monstruo_visto"):
+			decir("monstruo_visto")
+		elif _t - _ultima["monstruo_visto"] > 30.0:
+			decir(_o_si_no("monstruo_visto_otra", "monstruo_visto"))
+	elif player.crouching and lejos > 14.0 and _t - _ultima.get("escondido", -1000.0) < 60.0:
+		decir("pasos_cesan")
 	elif lejos < 11.0 and not visto:
 		decir("escondido" if player.crouching else "pasos_cerca")
 

@@ -99,7 +99,7 @@ func kill_player():
 			$jumpscare.play()
 			$scissorman/jumpscarecam.current = true
 			player.process_mode = Node.PROCESS_MODE_DISABLED
-			await get_tree().create_timer(4.0, false).timeout
+			await get_tree().create_timer(5.5, false).timeout  # cabe la voz de captura
 			get_tree().change_scene_to_file("res://scenes/death.tscn")
 
 
