@@ -40,6 +40,7 @@ func iniciar(level: Node3D, player_ui: Node, suelo_ouija: Vector3, suelos: Array
 	capa.add_child(panel)
 
 	ouija = _crear("ouija", suelo_ouija, Vector3(0.7, 0.05, 0.5), Color(0.55, 0.12, 0.08))
+	_vestir_ouija()
 	for i in mini(FRAGMENTOS.size(), suelos.size()):
 		var r := _crear("recuerdo_%d" % i, suelos[i], Vector3(0.28, 0.36, 0.04), Color(0.85, 0.78, 0.55))
 		r.set_meta("indice", i)
@@ -80,6 +81,60 @@ func _crear(nombre: String, suelo: Vector3, medida: Vector3, color: Color) -> St
 	body.usado.connect(_usar)
 	nivel.add_child(body)
 	return body
+
+
+# Cambia el bloque de color por el tablero de madera, con su puntero, sobre una mesa.
+func _vestir_ouija() -> void:
+	for hijo in ouija.get_children():
+		if hijo is MeshInstance3D:
+			hijo.queue_free()
+		elif hijo is OmniLight3D:
+			hijo.light_color = Color(1.0, 0.7, 0.4)
+			hijo.light_energy = 0.5
+			hijo.position.y = 0.6
+	var madera := Color(0.14, 0.08, 0.05)
+	_pieza(Vector3(0.9, 0.04, 0.66), Vector3(0, -0.05, 0), madera)  # mesa
+	for x in [-0.4, 0.4]:
+		for z in [-0.28, 0.28]:
+			_pieza(Vector3(0.06, 0.83, 0.06), Vector3(x, -0.485, z), madera)
+	_pieza(Vector3(0.82, 0.03, 0.58), Vector3(0, -0.015, 0), madera)  # canto del tablero
+	var cara := MeshInstance3D.new()
+	var plano := PlaneMesh.new()
+	plano.size = Vector2(0.82, 0.58)
+	var mat := StandardMaterial3D.new()
+	mat.albedo_texture = preload("res://assets/textures/ouija.jpg")
+	# un brillo tenue con el propio dibujo: se lee también a oscuras
+	mat.emission_enabled = true
+	mat.emission_texture = mat.albedo_texture
+	mat.emission_operator = BaseMaterial3D.EMISSION_OP_MULTIPLY
+	mat.emission = Color.WHITE
+	mat.emission_energy_multiplier = 0.35
+	plano.material = mat
+	cara.mesh = plano
+	cara.position.y = 0.002
+	ouija.add_child(cara)
+	var puntero := _pieza(Vector3(0.27, 0.012, 0.17), Vector3(0.07, 0.014, 0.05), Color(0.75, 0.64, 0.45))
+	var gota := CylinderMesh.new()
+	gota.top_radius = 0.042
+	gota.bottom_radius = 0.042
+	gota.height = 0.016
+	gota.radial_segments = 5
+	gota.material = puntero.mesh.material
+	puntero.mesh = gota
+	puntero.rotation.y = PI
+
+
+func _pieza(medida: Vector3, donde: Vector3, color: Color) -> MeshInstance3D:
+	var malla := MeshInstance3D.new()
+	var caja := BoxMesh.new()
+	caja.size = medida
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = color
+	caja.material = mat
+	malla.mesh = caja
+	malla.position = donde
+	ouija.add_child(malla)
+	return malla
 
 
 func _usar(objeto: StaticBody3D) -> void:

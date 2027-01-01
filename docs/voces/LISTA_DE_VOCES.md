@@ -22,6 +22,13 @@
 
 Los audios de David Martin conservan su nombre original; su conexión está en `GUIA` dentro de `script/voces.gd`.
 
+| `grito` | Cualquier susto (cara, puerta o sombra); 3 segundos como máximo |
+| `puerta_abrir` | Abres una puerta |
+| `puerta_sola` | El monstruo abre una puerta cerca |
+| `puerta_miedo` | Ante una puerta, tras un susto en otra |
+
+El guion con frases cortas está en `GUION_PARA_GRABAR.md`.
+
 ## Cuántas son
 
 41 eventos. Con 5 líneas por evento (1 en las 5 notas) son 185 audios por personaje y por idioma.

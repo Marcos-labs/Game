@@ -11,9 +11,6 @@ const MAXIMO := 20  # audios por evento
 # Audios de David Martin con su nombre original (voces/es/hombre), según la guía del autor.
 # Sin conectar porque el juego aún no tiene esa situación: 06, 17, 19, 23, 25 y 27.
 const GUIA := {
-	"susto_cara": ["01_susto_cara", "04_susto_cara_reaccion"],
-	"susto_puerta": ["02_susto_puerta"],
-	"sombra": ["03_susto_sombra", "05_figura_en_movimiento", "07_figura_pasillo"],
 	"ruido": ["08_ruido_golpe"],
 	"ruido_repetido": ["12_ruido_repetido"],
 	"pasos_cerca": ["09_pasos_cerca", "10_monstruo_caminando"],
@@ -21,32 +18,39 @@ const GUIA := {
 	"pasos_cesan": ["26_escondido_pasos_cesan"],
 	"monstruo_visto_otra": ["13_monstruo_visto", "20_movimiento_antinatural"],
 	"me_mira": ["18_monstruo_mira_fijamente"],
-	"persecucion": ["21_persecucion_detectado", "22_persecucion_huye", "24_grita_huyendo"],
+	"puerta_miedo": ["06_evitar_abrir_puerta"],
+	"persecucion": ["24_grita_huyendo"],
 	"escape": ["28_escapa_recupera_aliento", "31_escapa_pasillo"],
 	"pedir_ayuda": ["29_pedir_ayuda"],
 	"atrapado": ["30_atrapado", "32_atrapado_reaccion"],
 }
+# Los sustos son un grito al instante: salen de "grito" y nunca duran más que esto.
+const SUSTOS := ["susto_cara", "susto_puerta", "sombra"]
+const GRITO_MAXIMO := 3.0
+# Silencio que se guarda después de hablar, según la prioridad de lo siguiente.
+const RESPIRO := [25.0, 15.0, 5.0, 0.0]
 
 # evento: [pausa mínima en segundos, probabilidad, prioridad]
 const EVENTOS := {
-	"inicio": [999.0, 1.0, 0], "ouija": [999.0, 1.0, 2], "monstruo_despierta": [999.0, 1.0, 2],
+	"inicio": [999.0, 1.0, 0], "ouija": [999.0, 1.0, 2], "monstruo_despierta": [999.0, 1.0, 3],
 	"nota_1": [1.0, 1.0, 3], "nota_2": [1.0, 1.0, 3], "nota_3": [1.0, 1.0, 3],
-	"nota_4": [1.0, 1.0, 3], "nota_5": [1.0, 1.0, 3], "nota_reaccion": [5.0, 1.0, 2],
-	"nota_reaccion_1": [1.0, 1.0, 2], "nota_reaccion_2": [1.0, 1.0, 2], "nota_reaccion_3": [1.0, 1.0, 2],
-	"nota_reaccion_4": [1.0, 1.0, 2], "nota_reaccion_5": [1.0, 1.0, 2],
-	"todas_notas": [999.0, 1.0, 2], "final": [999.0, 1.0, 3],
+	"nota_4": [1.0, 1.0, 3], "nota_5": [1.0, 1.0, 3], "nota_reaccion": [5.0, 1.0, 3],
+	"nota_reaccion_1": [1.0, 1.0, 3], "nota_reaccion_2": [1.0, 1.0, 3], "nota_reaccion_3": [1.0, 1.0, 3],
+	"nota_reaccion_4": [1.0, 1.0, 3], "nota_reaccion_5": [1.0, 1.0, 3],
+	"todas_notas": [999.0, 1.0, 3], "final": [999.0, 1.0, 3],
 	"susto_cara": [10.0, 1.0, 3], "susto_puerta": [10.0, 1.0, 3], "sombra": [30.0, 0.7, 1],
 	"ruido": [35.0, 0.6, 0], "pasos_cerca": [40.0, 0.8, 1], "monstruo_visto": [30.0, 1.0, 2],
-	"persecucion": [15.0, 1.0, 3], "escape": [20.0, 1.0, 1], "escondido": [40.0, 0.8, 1],
+	"persecucion": [15.0, 1.0, 3], "escape": [20.0, 1.0, 2], "escondido": [40.0, 0.8, 1],
 	"persiguen_amigo": [30.0, 1.0, 2], "disfraz_visto": [40.0, 1.0, 2],
 	"atrapado": [5.0, 1.0, 3], "atrapan_amigo": [5.0, 1.0, 3], "pedir_ayuda": [25.0, 1.0, 1],
-	"poco_tiempo": [999.0, 1.0, 3], "rescato": [5.0, 1.0, 2], "rescatado": [5.0, 1.0, 2],
+	"poco_tiempo": [999.0, 1.0, 3], "rescato": [5.0, 1.0, 3], "rescatado": [5.0, 1.0, 3],
 	"doy_mi_vida": [5.0, 1.0, 3], "dieron_su_vida": [5.0, 1.0, 3], "amigo_muere": [5.0, 1.0, 3],
 	"ultimo_vivo": [999.0, 1.0, 2],
 	"me_dejaron_solo": [45.0, 1.0, 1], "falta_alguien": [60.0, 0.8, 1], "reencuentro": [60.0, 1.0, 1],
 	"amigo_quieto": [60.0, 0.8, 0], "yo_quieto": [90.0, 0.8, 0], "a_oscuras": [90.0, 0.8, 0],
 	"ruido_repetido": [45.0, 0.9, 0], "me_mira": [40.0, 1.0, 2], "monstruo_visto_otra": [45.0, 0.8, 2],
 	"pasos_cesan": [60.0, 1.0, 1],
+	"puerta_abrir": [90.0, 0.35, 0], "puerta_sola": [45.0, 0.9, 1], "puerta_miedo": [999.0, 1.0, 1],
 	"linterna_on": [60.0, 0.3, 0], "linterna_off": [60.0, 0.4, 0], "subo_escaleras": [120.0, 0.8, 0],
 }
 
@@ -54,7 +58,10 @@ var nivel: Node3D
 var _yo: AudioStreamPlayer
 var _prioridad := 0
 var _ultima := {}  # evento -> segundo en que sonó
-var _bolsas := {}  # ruta del evento -> números por salir
+var _dichas := {}  # ruta -> ya sonó en esta partida
+var _ultima_ruta := ""
+var _callado := 60.0  # segundos que hace que nadie habla
+var _susto_en_puerta := false
 var _otro_hablando := 0.0  # segundos
 var _t := 0.0
 var _tic := 0.0
@@ -126,15 +133,25 @@ func _audios(personaje: int, evento: String) -> Array:
 	return []
 
 
-# Sin repetir hasta haber dicho todas las demás.
-func _elegir(clave: String, cuantas: int) -> int:
-	var quedan: Array = _bolsas.get(clave, [])
-	if quedan.is_empty():
-		quedan = range(cuantas)
-		quedan.shuffle()
-	var i: int = quedan.pop_back()
-	_bolsas[clave] = quedan
-	return i
+# Lo que puede sonar para un evento.
+func _repertorio(personaje: int, evento: String) -> Array:
+	if evento not in SUSTOS:
+		return _audios(personaje, evento)
+	var gritos := _audios(personaje, "grito") + _audios(personaje, evento)
+	return gritos.filter(func(r): return load(r).get_length() <= GRITO_MAXIMO)
+
+
+# Nada se repite en la partida hasta haber usado todas las variantes; luego vuelta a empezar.
+func _elegir(hay: Array) -> int:
+	var libres := hay.filter(func(r): return not _dichas.has(r))
+	if libres.is_empty():
+		for r in hay:
+			_dichas.erase(r)
+		libres = hay.filter(func(r): return r != _ultima_ruta) if hay.size() > 1 else hay.duplicate()
+	var ruta: String = libres.pick_random()
+	_dichas[ruta] = true
+	_ultima_ruta = ruta
+	return hay.find(ruta)
 
 
 func decir(evento: String) -> bool:
@@ -144,20 +161,23 @@ func decir(evento: String) -> bool:
 		return false
 	if _t - _ultima.get(evento, -1000.0) < datos[0]:
 		return false
-	# No se pisa a nadie salvo por algo más importante.
+	# No se pisa a nadie salvo por algo más importante, y no se habla sin parar.
 	if (_yo.playing and datos[2] <= _prioridad) or (_otro_hablando > 0.0 and datos[2] < 2):
+		return false
+	if not _yo.playing and _callado < RESPIRO[datos[2]]:
 		return false
 	_ultima[evento] = _t
 	if randf() > datos[1]:
 		return false
-	var hay := _audios(_mi_personaje(), evento)
-	var n := _elegir(evento, maxi(hay.size(), 1))
+	var hay := _repertorio(_mi_personaje(), evento)
+	var n := _elegir(hay) if not hay.is_empty() else 0
 	if casa:  # se avisa aunque yo no tenga audio: otro idioma puede tenerlo
 		casa.net._send({"k": "voz", "e": evento, "n": n})
 	if hay.is_empty():
 		return false
 	_prioridad = datos[2]
-	_yo.stream = load(hay[n % hay.size()])
+	_callado = 0.0
+	_yo.stream = load(hay[n])
 	_yo.play()
 	return true
 
@@ -167,7 +187,7 @@ func oir(id: int, evento: String, n: int) -> void:
 	var casa := _casa()
 	if not casa or not EVENTOS.has(evento):
 		return
-	var hay := _audios(casa.net.personaje_de(id), evento)
+	var hay := _repertorio(casa.net.personaje_de(id), evento)
 	if hay.is_empty():
 		return
 	var voz := AudioStreamPlayer3D.new()
@@ -197,7 +217,8 @@ func susto(d: Dictionary) -> void:
 	match d.t:
 		"cara", "puerta":
 			if int(d.id) == yo:
-				_mas_tarde(0.9, "susto_cara" if d.t == "cara" else "susto_puerta")
+				_susto_en_puerta = _susto_en_puerta or d.t == "puerta"
+				_mas_tarde(0.1, "susto_cara" if d.t == "cara" else "susto_puerta")
 		_:  # lo comenta quien esté más cerca
 			if _soy_el_mas_cercano(Vector3(d.de[0], d.de[1], d.de[2])):
 				var evento := "sombra"
@@ -206,7 +227,15 @@ func susto(d: Dictionary) -> void:
 					evento = _o_si_no("ruido_repetido" if _ruidos > 1 and randf() < 0.5 else "ruido", "ruido")
 				elif d.t == "mirada":
 					evento = _o_si_no("me_mira", "sombra")
-				_mas_tarde(1.2, evento)
+				_mas_tarde(0.2 if evento == "sombra" else 1.2, evento)
+
+
+func puerta(hueco: Vector3, mia: bool, golpe: bool, abrir: bool) -> void:
+	if golpe:
+		if nivel.player.global_position.distance_to(hueco) < 12.0:
+			decir("puerta_sola")
+	elif mia and abrir:
+		decir("puerta_abrir")
 
 
 # El evento pedido si este personaje tiene audio para él; si no, el genérico.
@@ -265,6 +294,7 @@ func _veo(punto: Vector3) -> bool:
 func _process(delta: float) -> void:
 	_t += delta
 	_otro_hablando -= delta
+	_callado = 0.0 if _yo.playing or _otro_hablando > 0.0 else _callado + delta
 	_tic += delta
 	if _tic < 0.25:
 		return
@@ -282,6 +312,9 @@ func _process(delta: float) -> void:
 		if mio != "vivo":
 			return
 	var player: CharacterBody3D = nivel.player
+	if _susto_en_puerta and nivel.get_node("puertas").lista.any(func(p): return not p.abierta \
+			and p.centro.distance_to(player.global_position) < 2.0):
+		decir("puerta_miedo")
 	if nivel.enemy.killed:  # modo de un jugador
 		decir("atrapado")
 		return

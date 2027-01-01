@@ -5,6 +5,7 @@ const Parts = preload("res://script/house_parts.gd")
 const Objetivos = preload("res://script/objetivos.gd")
 const Apariciones = preload("res://script/apariciones.gd")
 const Voces = preload("res://script/voces.gd")
+const Puertas = preload("res://script/puertas.gd")
 
 const SPAWN := Vector3(-31.0, 1.0, -114.0)
 const MONSTER_DELAY := 8.0  # segundos de calma tras usar la ouija
@@ -28,6 +29,11 @@ func _ready() -> void:
 	Parts.add_collisions(house)
 	_add_night()
 	_add_lamps(house)
+	var puertas := Puertas.new()
+	puertas.name = "puertas"
+	puertas.nivel = self
+	add_child(puertas)
+	puertas.montar(house.get_node("Casa/Puerta"))
 	Parts.merge(house)  # después de las colisiones y las lámparas, que usan las piezas sueltas
 	_limit_resolution()
 	_add_fence()
@@ -181,7 +187,11 @@ func _add_player() -> void:
 	player.add_child(propio)
 	(player.get_node("fp_camera") as Camera3D).far = NIEBLA + 1.0
 	# El rayo de interacción también mira la capa 2 (objetos de historia).
-	(player.get_node("fp_camera/RayCast3D") as RayCast3D).collision_mask |= 2
+	var rayo := player.get_node("fp_camera/RayCast3D") as RayCast3D
+	rayo.collision_mask |= 2
+	# Nacía 43 cm por delante de los ojos: de cerca no detectaba ni puertas ni objetos.
+	rayo.position = Vector3.ZERO
+	rayo.add_exception(player)
 
 
 func _add_enemy(nm: NavigationMesh) -> void:

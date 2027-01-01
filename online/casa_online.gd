@@ -384,6 +384,11 @@ func mensaje(from: int, d: Dictionary) -> void:
 		"susto":
 			if del_anfitrion:
 				enemy.get_node("jumpscare").play()
+		"puerta":
+			if net.jugadores.has(from):
+				var golpe: bool = from == net.host and d.has("m")
+				if golpe or estado.get(from) == "vivo":
+					nivel.get_node("puertas").aplicar(int(d.i), bool(d.a), float(d.s), -1 if golpe else from)
 		"voz":
 			if net.jugadores.has(from):
 				nivel.get_node("voces").oir(from, d.e, int(d.n))

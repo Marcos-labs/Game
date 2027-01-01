@@ -16,12 +16,12 @@ const RUIDOS := [
 const ECOS := ["susto_eco_1", "susto_eco_2", "susto_eco_3"]
 const POSES := ["ReactPlayer", "SimplesAttack", "ChargeAttack", "SimplesAttack2"]
 # Pocos a propósito: si salen seguidos dejan de asustar.
-const CARA_PRIMERO := Vector2(50.0, 80.0)  # hasta el primero
-const CARA_PAUSA := Vector2(80.0, 140.0)  # entre uno y otro
-const CARA_PUERTA := 45.0  # margen en el que se espera a un hueco antes de salir de golpe
+const CARA_PRIMERO := Vector2(150.0, 240.0)  # hasta el primero
+const CARA_PAUSA := Vector2(240.0, 360.0)  # entre uno y otro
+const CARA_PUERTA := 90.0  # margen en el que se espera a un hueco antes de salir de golpe
 
 var nivel: Node3D
-var espera := 20.0
+var espera := 45.0
 var espera_cara := 0.0
 var _paso := 0.0
 var _huecos: Array[Vector3] = []  # puertas donde ya salió
@@ -73,7 +73,7 @@ func _process(delta: float) -> void:
 	var d := preparar(tipo, ojos[0], ojos[1])
 	if d.is_empty():
 		d = preparar("ruido", ojos[0], ojos[1])
-	espera = rng.randf_range(16.0, 30.0)
+	espera = rng.randf_range(50.0, 90.0)
 	if d.is_empty():
 		return
 	jugar(d)
@@ -157,6 +157,21 @@ func _vector(a: Array) -> Vector3:
 
 
 # ---- Sustos en la cara ----
+
+# Alguien abre una puerta: si ya toca un susto, está al otro lado.
+func al_abrir(hueco: Vector3, id: int) -> void:
+	var casa := _red()
+	if (casa and not casa.es_anfitrion()) or espera_cara > 0.0 or nivel.enemy.chasing:
+		return
+	var d := {"t": "puerta", "id": id, "de": _lista(hueco + Vector3.UP * 1.55),
+		"s": sacar("eco", ECOS), "a": sacar("pose", POSES)}
+	espera_cara = rng.randf_range(CARA_PAUSA.x, CARA_PAUSA.y)
+	espera = maxf(espera, 20.0)
+	await get_tree().create_timer(0.45, false).timeout
+	jugar(d)
+	if casa:
+		casa.net._send({"k": "aparicion", "d": d})
+
 
 # [id, cámara o figura] de cada jugador vivo; offline el id es 0.
 func _vivos(casa: Node) -> Array:
