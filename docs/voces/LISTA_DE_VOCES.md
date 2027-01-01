@@ -4,6 +4,8 @@
 
 - Ruta: `voces/<es|en>/<personaje>/<evento>_<número>.ogg` (también `.mp3` o `.wav`).
 - Ejemplo: `voces/es/mateo/susto_cara_1.ogg`, `susto_cara_2.ogg` ... hasta 20 por evento.
+- `hombre` y `mujer`: voces compartidas por los personajes de ese sexo.
+- `nota_reaccion_1` a `nota_reaccion_5`: reacción a una nota concreta (si falta, suena `nota_reaccion`).
 - Lo que pongas en `comun` lo usa cualquier personaje que no tenga audio propio de ese evento.
 - No hace falta tenerlas todas: sin audio, el evento queda en silencio.
 - En las notas el número es la versión de la lectura; con una basta (`nota_1_1.ogg`).

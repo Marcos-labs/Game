@@ -1,6 +1,7 @@
 extends Node
 ## Voces de los personajes. Deja audios en res://voces/<es|en>/<personaje>/<evento>_<n>.ogg
 ## (o .mp3 / .wav) y suenan solos; sin audio, el evento queda mudo.
+## En "hombre" y "mujer" van las voces que comparten los personajes de ese sexo.
 ## Cada equipo decide lo que dice SU personaje y avisa a los demás, que lo oyen en su idioma.
 
 const Personaje = preload("res://script/personaje.gd")
@@ -12,6 +13,8 @@ const EVENTOS := {
 	"inicio": [999.0, 1.0, 0], "ouija": [999.0, 1.0, 2], "monstruo_despierta": [999.0, 1.0, 2],
 	"nota_1": [1.0, 1.0, 3], "nota_2": [1.0, 1.0, 3], "nota_3": [1.0, 1.0, 3],
 	"nota_4": [1.0, 1.0, 3], "nota_5": [1.0, 1.0, 3], "nota_reaccion": [5.0, 1.0, 2],
+	"nota_reaccion_1": [1.0, 1.0, 2], "nota_reaccion_2": [1.0, 1.0, 2], "nota_reaccion_3": [1.0, 1.0, 2],
+	"nota_reaccion_4": [1.0, 1.0, 2], "nota_reaccion_5": [1.0, 1.0, 2],
 	"todas_notas": [999.0, 1.0, 2], "final": [999.0, 1.0, 3],
 	"susto_cara": [10.0, 1.0, 3], "susto_puerta": [10.0, 1.0, 3], "sombra": [30.0, 0.7, 1],
 	"ruido": [35.0, 0.6, 0], "pasos_cerca": [40.0, 0.8, 1], "monstruo_visto": [30.0, 1.0, 2],
@@ -80,9 +83,10 @@ func _carpeta(personaje: int) -> String:
 	return n.to_lower().replace("í", "i")
 
 
-# Los audios que hay de un evento: los del personaje o, si no tiene, los de "comun".
+# Los audios que hay de un evento: los del personaje, los de su sexo o los de "comun".
 func _audios(personaje: int, evento: String) -> Array:
-	for quien in [_carpeta(personaje), "comun"]:
+	var sexo: String = Personaje.LISTA[posmod(personaje, Personaje.LISTA.size())].cuerpo
+	for quien in [_carpeta(personaje), sexo, "comun"]:
 		var hay := []
 		for n in range(1, MAXIMO + 1):
 			for ext in ["ogg", "mp3", "wav"]:
@@ -181,10 +185,23 @@ func objetivo(nombre: String, quien: String, fase: int) -> void:
 		elif fase == 3 and mio:
 			_mas_tarde(4.0, "final")
 	elif mio:
-		var nota := "nota_%d" % (int(nombre.get_slice("_", 1)) + 1)
-		var larga := decir(nota)
-		var espera: float = _yo.stream.get_length() + 0.5 if larga else 1.5
-		_mas_tarde(espera, "todas_notas" if fase == 2 else "nota_reaccion")
+		var n := int(nombre.get_slice("_", 1)) + 1
+		var espera := _duracion() + 0.5 if decir("nota_%d" % n) else 1.5
+		# Reacción a esa nota en concreto o, si no hay, una genérica.
+		var reaccion := "nota_reaccion_%d" % n
+		if _audios(_mi_personaje(), reaccion).is_empty():
+			reaccion = "nota_reaccion"
+		_mas_tarde(espera, reaccion)
+		if fase == 2:
+			var previas := _audios(_mi_personaje(), reaccion)
+			var larga := 0.0
+			for ruta in previas:
+				larga = maxf(larga, load(ruta).get_length())
+			_mas_tarde(espera + larga + 0.5, "todas_notas")
+
+
+func _duracion() -> float:
+	return _yo.stream.get_length()
 
 
 # ---- Lo que se observa solo ----
@@ -262,7 +279,7 @@ func _monstruo(casa: Node, player: CharacterBody3D) -> void:
 	var enemy: CharacterBody3D = nivel.enemy
 	if not enemy.visible:
 		return
-	if not _antes.has("despierto"):
+	if not _antes.has("despierto") and not _yo.playing:
 		_antes["despierto"] = true
 		decir("monstruo_despierta")
 	var hacia := enemy.global_position - player.global_position
