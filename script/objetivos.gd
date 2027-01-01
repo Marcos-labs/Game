@@ -102,10 +102,12 @@ func aplicar(nombre: String, quien := "") -> void:
 					r.visible = true
 					r.collision_layer = 2
 			ui.set_task("Descubre qué pasó en la casa")
+			_comentar(nombre, quien)
 			if remoto == null or remoto.es_anfitrion():
 				nivel.despertar_monstruo()
 		elif fase == 2:
 			_final()
+			_comentar(nombre, quien)
 	elif fase == 1 and objeto.visible:
 		_mostrar(FRAGMENTOS[objeto.get_meta("indice")], 7.0)
 		objeto.visible = false
@@ -114,6 +116,13 @@ func aplicar(nombre: String, quien := "") -> void:
 		if encontrados == FRAGMENTOS.size():
 			fase = 2
 			ui.set_task("Vuelve a la ouija")
+		_comentar(nombre, quien)
+
+
+func _comentar(nombre: String, quien: String) -> void:
+	var voces := nivel.get_node_or_null("voces")
+	if voces:
+		voces.objetivo(nombre, quien, fase)
 
 
 func _mostrar(texto: String, segundos: float) -> void:

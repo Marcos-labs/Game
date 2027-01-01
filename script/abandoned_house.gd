@@ -4,6 +4,7 @@ extends Node3D
 const Parts = preload("res://script/house_parts.gd")
 const Objetivos = preload("res://script/objetivos.gd")
 const Apariciones = preload("res://script/apariciones.gd")
+const Voces = preload("res://script/voces.gd")
 
 const SPAWN := Vector3(-31.0, 1.0, -114.0)
 const MONSTER_DELAY := 8.0  # segundos de calma tras usar la ouija
@@ -46,6 +47,10 @@ func _ready() -> void:
 	sustos.name = "apariciones"
 	sustos.nivel = self
 	add_child(sustos)
+	var voces := Voces.new()
+	voces.name = "voces"
+	voces.nivel = self
+	add_child(voces)
 
 
 func _add_night() -> void:

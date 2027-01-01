@@ -55,7 +55,7 @@ func _on_destination_reached():
 
 func _process(delta: float) -> void:
 	if !killed:
-		speed = 6.5 if chasing else 4.8  # más que andar (5) al perseguir: hay que correr
+		speed = 5.8 if chasing else 4.0  # algo más que andar (5) al perseguir: hay que correr
 
 		if chasing:
 			if chase_timer < 15.0:  #  15 se badhakar 25 seconds

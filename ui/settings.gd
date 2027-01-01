@@ -5,10 +5,23 @@ var player_head
 
 
 func _ready() -> void:
+	_selector_de_voces()
 	if get_tree().current_scene.name in ["world", "casa"]:
 		player_head = get_tree().current_scene.get_node("player/fp_camera")
 
 
+
+
+func _selector_de_voces() -> void:
+	var voces = load("res://script/voces.gd")
+	var selector := OptionButton.new()
+	selector.add_item("Voces: Español")
+	selector.add_item("Voices: English")
+	selector.selected = 0 if voces.idioma() == "es" else 1
+	selector.position = Vector2(470, 380)
+	selector.add_theme_font_size_override("font_size", 28)
+	selector.item_selected.connect(func(i): voces.guardar_idioma("es" if i == 0 else "en"))
+	add_child(selector)
 
 
 func set_visuals(value):

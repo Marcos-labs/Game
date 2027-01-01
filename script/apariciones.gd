@@ -1,5 +1,6 @@
 extends Node3D
 ## Sustos: un doble del monstruo se asoma, cruza corriendo o te mira, y se oyen ruidos.
+## Además, de vez en cuando, un susto en la cara: de golpe o al ir a cruzar un hueco.
 ## No hace daño; el monstruo de verdad sigue a lo suyo. Online decide el anfitrión.
 
 const DOBLE := preload("res://scenes/scissorman.tscn")
@@ -12,8 +13,18 @@ const RUIDOS := [
 	"dragon-studio-close-door-382723", "dragon-studio-door-closed-382707", "key", "stab_tTbqesl",
 ]
 
+const ECOS := ["susto_eco_1", "susto_eco_2", "susto_eco_3"]
+const POSES := ["ReactPlayer", "SimplesAttack", "ChargeAttack", "SimplesAttack2"]
+# Pocos a propósito: si salen seguidos dejan de asustar.
+const CARA_PRIMERO := Vector2(50.0, 80.0)  # hasta el primero
+const CARA_PAUSA := Vector2(80.0, 140.0)  # entre uno y otro
+const CARA_PUERTA := 45.0  # margen en el que se espera a un hueco antes de salir de golpe
+
 var nivel: Node3D
 var espera := 20.0
+var espera_cara := 0.0
+var _paso := 0.0
+var _huecos: Array[Vector3] = []  # puertas donde ya salió
 var rng := RandomNumberGenerator.new()
 var _bolsas := {}  # nombre -> lo que falta por salir
 var _ultimo := {}
@@ -21,6 +32,7 @@ var _ultimo := {}
 
 func _ready() -> void:
 	rng.randomize()
+	espera_cara = rng.randf_range(CARA_PRIMERO.x, CARA_PRIMERO.y)
 
 
 # Nada se repite hasta que ha salido todo lo demás.
@@ -41,6 +53,11 @@ func _process(delta: float) -> void:
 	var casa := _red()
 	if casa and not casa.es_anfitrion():
 		return
+	espera_cara -= delta
+	_paso -= delta
+	if espera_cara <= 0.0 and _paso <= 0.0:
+		_paso = 0.15
+		_probar_cara(casa)
 	espera -= delta
 	if espera > 0.0:
 		return
@@ -139,7 +156,128 @@ func _vector(a: Array) -> Vector3:
 	return Vector3(a[0], a[1], a[2])
 
 
+# ---- Sustos en la cara ----
+
+# [id, cámara o figura] de cada jugador vivo; offline el id es 0.
+func _vivos(casa: Node) -> Array:
+	if not casa:
+		return [[0, nivel.player]]
+	var lista := []
+	for id in casa.estado:
+		var n: Node3D = nivel.player if id == casa.net.me else casa.avatares.get(id)
+		if casa.estado[id] == "vivo" and n:
+			lista.append([id, n])
+	return lista
+
+
+func _probar_cara(casa: Node) -> void:
+	var enemy: CharacterBody3D = nivel.enemy
+	if enemy.chasing or enemy.killed:
+		espera_cara = 8.0
+		return
+	var vivos := _vivos(casa)
+	vivos.shuffle()
+	for v in vivos:
+		var jugador: Node3D = v[1]
+		var ojo := jugador.global_position + Vector3.UP * 0.6
+		var frente := -Vector3(jugador.global_basis.z.x, 0, jugador.global_basis.z.z).normalized()
+		var d := {"t": "cara", "id": v[0]}
+		var puerta := _hueco(ojo, frente)
+		if puerta != Vector3.INF:
+			d.merge({"t": "puerta", "de": _lista(puerta)})
+		elif espera_cara > -CARA_PUERTA or not _libre(ojo, ojo + frente * 1.0):
+			continue
+		d.merge({"s": sacar("eco", ECOS), "a": sacar("pose", POSES)})
+		espera_cara = rng.randf_range(CARA_PAUSA.x, CARA_PAUSA.y)
+		espera = maxf(espera, 12.0)
+		jugar(d)
+		if casa:
+			casa.net._send({"k": "aparicion", "d": d})
+		return
+
+
+# Un hueco estrecho justo delante (marco de puerta), con sitio al otro lado.
+func _hueco(ojo: Vector3, frente: Vector3) -> Vector3:
+	var lado := frente.cross(Vector3.UP)
+	for dist in [1.3, 1.6, 1.9, 2.2]:
+		var p: Vector3 = ojo + frente * dist
+		if not _libre(ojo, p + frente * 0.7):
+			continue
+		var anchos := []
+		for signo in [1.0, -1.0]:
+			var q := PhysicsRayQueryParameters3D.create(p, p + lado * signo * 1.1, 1, [nivel.player.get_rid(), nivel.enemy.get_rid()])
+			var choque := get_world_3d().direct_space_state.intersect_ray(q)
+			if choque:
+				anchos.append(p.distance_to(choque.position))
+		if anchos.size() == 2 and anchos[0] + anchos[1] > 0.7 and anchos[0] + anchos[1] < 1.6:
+			var centro: Vector3 = p + lado * (anchos[0] - anchos[1]) * 0.5
+			if _huecos.any(func(h): return h.distance_to(centro) < 2.5):
+				continue
+			_huecos.append(centro)
+			return centro
+	return Vector3.INF
+
+
+func _cara(d: Dictionary) -> void:
+	var casa := _red()
+	var jugador: Node3D = nivel.player
+	if casa and int(d.id) != casa.net.me:
+		jugador = casa.avatares.get(int(d.id))
+	if jugador == null:
+		return
+	# Cada equipo lo coloca según donde mira el asustado en ese instante.
+	var ojo := jugador.global_position + Vector3.UP * 0.6
+	if jugador == nivel.player:
+		ojo = (jugador.get_node("fp_camera") as Camera3D).global_position
+	var frente := -Vector3(jugador.global_basis.z.x, 0, jugador.global_basis.z.z).normalized()
+	var lado := frente.cross(Vector3.UP)
+	var destino := ojo + frente * 0.6
+	var origen := destino
+	if d.t == "puerta":
+		destino = _vector(d.de)
+		origen = destino + lado * (0.9 if rng.randf() < 0.5 else -0.9) + frente * 0.25
+	var doble: Node3D = DOBLE.instantiate()
+	add_child(doble)
+	doble.rotation.y = atan2(frente.x, frente.z)  # mirando al jugador
+	# La cabeza a la altura de los ojos.
+	var huesos: Skeleton3D = doble.find_children("*", "Skeleton3D", true, false)[0]
+	var cabeza := -1
+	for i in huesos.get_bone_count():
+		if "head" in huesos.get_bone_name(i).to_lower():
+			cabeza = i
+			break
+	doble.anim.play("Scissorman_" + d.a, 0.0, 1.4)
+	doble.anim.seek(0.25, true)
+	var desvio := Vector3(0, 1.4, 0)
+	if cabeza >= 0:
+		desvio = huesos.global_transform * huesos.get_bone_global_pose(cabeza).origin - doble.global_position
+	desvio += Vector3.UP * 0.08
+	doble.global_position = origen - desvio
+	var luz := OmniLight3D.new()
+	luz.light_color = Color(0.85, 0.9, 1.0)
+	luz.light_energy = 0.4
+	luz.omni_range = 2.2
+	add_child(luz)
+	luz.global_position = destino - frente * 0.35 + Vector3.DOWN * 0.25
+	_sonar(d.s, destino, 1.0)
+	var t := doble.create_tween()
+	if d.t == "puerta":
+		t.tween_property(doble, "global_position", destino - desvio, 0.16).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		t.tween_interval(0.75)
+		t.tween_property(doble, "global_position", origen - desvio, 0.1)
+	else:
+		t.tween_property(doble, "global_position", destino - frente * 0.15 - desvio, 0.9)
+	t.tween_callback(doble.queue_free)
+	t.tween_callback(luz.queue_free)
+
+
 func jugar(d: Dictionary) -> void:
+	var voces := nivel.get_node_or_null("voces")
+	if voces:
+		voces.susto(d)
+	if d.t == "cara" or d.t == "puerta":
+		_cara(d)
+		return
 	var de := _vector(d.de)
 	_sonar(d.s, de, d.p)
 	if d.t == "ruido":

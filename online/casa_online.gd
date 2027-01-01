@@ -307,6 +307,7 @@ func _tocar_cuerpo(id: int) -> void:
 		info.text = "Pulsa USAR otra vez para dar tu vida por %s" % nombre(id)
 		return
 	sacrificio = 0
+	nivel.get_node("voces").intento_rescate(id)
 	if es_anfitrion():
 		_rescatar(net.me, id)
 	else:
@@ -383,6 +384,9 @@ func mensaje(from: int, d: Dictionary) -> void:
 		"susto":
 			if del_anfitrion:
 				enemy.get_node("jumpscare").play()
+		"voz":
+			if net.jugadores.has(from):
+				nivel.get_node("voces").oir(from, d.e, int(d.n))
 		"muertos":
 			if del_anfitrion:
 				_muertos()
