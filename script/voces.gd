@@ -211,23 +211,16 @@ func _mas_tarde(segundos: float, evento: String) -> void:
 
 # ---- Avisos del juego ----
 
-func susto(d: Dictionary) -> void:
-	var casa := _casa()
-	var yo: int = casa.net.me if casa else 0
-	match d.t:
-		"cara", "puerta":
-			if int(d.id) == yo:
-				_susto_en_puerta = _susto_en_puerta or d.t == "puerta"
-				_mas_tarde(0.1, "susto_cara" if d.t == "cara" else "susto_puerta")
-		_:  # lo comenta quien esté más cerca
-			if _soy_el_mas_cercano(Vector3(d.de[0], d.de[1], d.de[2])):
-				var evento := "sombra"
-				if d.t == "ruido":
-					_ruidos += 1
-					evento = _o_si_no("ruido_repetido" if _ruidos > 1 and randf() < 0.5 else "ruido", "ruido")
-				elif d.t == "mirada":
-					evento = _o_si_no("me_mira", "sombra")
-				_mas_tarde(0.2 if evento == "sombra" else 1.2, evento)
+func encuentro(en_puerta: bool) -> void:
+	_susto_en_puerta = _susto_en_puerta or en_puerta
+	_mas_tarde(0.1, "susto_puerta" if en_puerta else "susto_cara")
+
+
+func ruido(punto: Vector3) -> void:
+	if nivel.player.global_position.distance_to(punto) > 16.0:
+		return
+	_ruidos += 1
+	_mas_tarde(1.2, _o_si_no("ruido_repetido" if _ruidos > 1 and randf() < 0.5 else "ruido", "ruido"))
 
 
 func puerta(hueco: Vector3, mia: bool, golpe: bool, abrir: bool) -> void:

@@ -161,8 +161,8 @@ func _atrapar(id: int, pos: Vector3) -> void:
 	plazo[id] = RESCATE
 	forma = str(id)
 	_calmar()
-	# Se aleja para que el rescate sea posible.
-	enemy.global_position = nivel._farthest(nivel.patrol, pos)
+	# Se va andando, sin saltos, para que el rescate sea posible.
+	enemy.alejarse(pos)
 	net._send({"k": "susto"})
 	enemy.get_node("jumpscare").play()
 	_publicar()

@@ -76,7 +76,6 @@ Para probar pronto, empieza por `comun` o por un solo personaje.
 |---|---|---|---|
 | `susto_cara` | Screamer: sale en tu cara | ¡Coño! ¿Pero qué cojones es eso? | What the hell is that?! |
 | `susto_puerta` | Screamer al cruzar una puerta | ¡Joder! ¡En la puerta! | Shit! In the doorway! |
-| `sombra` | Ves una sombra asomarse, cruzar o mirarte | Mierda, creo que vi algo. | Shit, I think I saw something. |
 | `ruido` | Suena algo (puerta, cajón, timbre...) | Carajo, ¿qué suena así? | What the hell is that noise? |
 
 ### Monstruo

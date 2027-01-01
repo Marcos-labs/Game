@@ -109,7 +109,7 @@ func aplicar(i: int, abrir: bool, signo: float, quien: int) -> void:
 	if voces:
 		voces.puerta(puerta.centro, quien == yo, golpe, abrir)
 	var sustos := nivel.get_node_or_null("apariciones")
-	if sustos and abrir and quien >= 0:
+	if sustos and abrir:
 		sustos.al_abrir(puerta.centro, quien)
 
 

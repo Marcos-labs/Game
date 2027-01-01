@@ -67,17 +67,9 @@ func _crear(nombre: String, suelo: Vector3, medida: Vector3, color: Color) -> St
 	box.size = medida
 	var mat := StandardMaterial3D.new()
 	mat.albedo_color = color
-	mat.emission_enabled = true
-	mat.emission = color
-	mat.emission_energy_multiplier = 0.6
 	box.material = mat
 	mesh.mesh = box
 	body.add_child(mesh)
-	var light := OmniLight3D.new()
-	light.light_color = color
-	light.light_energy = 0.6
-	light.omni_range = 2.5
-	body.add_child(light)
 	body.usado.connect(_usar)
 	nivel.add_child(body)
 	return body
@@ -88,10 +80,6 @@ func _vestir_ouija() -> void:
 	for hijo in ouija.get_children():
 		if hijo is MeshInstance3D:
 			hijo.queue_free()
-		elif hijo is OmniLight3D:
-			hijo.light_color = Color(1.0, 0.7, 0.4)
-			hijo.light_energy = 0.5
-			hijo.position.y = 0.6
 	var madera := Color(0.14, 0.08, 0.05)
 	_pieza(Vector3(0.9, 0.04, 0.66), Vector3(0, -0.05, 0), madera)  # mesa
 	for x in [-0.4, 0.4]:
@@ -103,12 +91,6 @@ func _vestir_ouija() -> void:
 	plano.size = Vector2(0.82, 0.58)
 	var mat := StandardMaterial3D.new()
 	mat.albedo_texture = preload("res://assets/textures/ouija.jpg")
-	# un brillo tenue con el propio dibujo: se lee también a oscuras
-	mat.emission_enabled = true
-	mat.emission_texture = mat.albedo_texture
-	mat.emission_operator = BaseMaterial3D.EMISSION_OP_MULTIPLY
-	mat.emission = Color.WHITE
-	mat.emission_energy_multiplier = 0.35
 	plano.material = mat
 	cara.mesh = plano
 	cara.position.y = 0.002
