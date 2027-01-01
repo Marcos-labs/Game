@@ -3,13 +3,13 @@ extends Node
 
 const Objetivo = preload("res://script/objetivo.gd")
 
-# Huecos para las notas. Los textos y el audio los entrega el autor.
+# Las notas de la historia, en el orden en que las escribió el autor.
 const FRAGMENTOS := [
-	"[Nota 1: texto pendiente]",
-	"[Nota 2: texto pendiente]",
-	"[Nota 3: texto pendiente]",
-	"[Nota 4: texto pendiente]",
-	"[Nota 5: texto pendiente]",
+	"Es curioso, puedo desaparecer durante días y nadie lo nota. A veces pienso que mi ausencia sería más fácil de recordar que mi presencia.",
+	"He escrito tantos mensajes que nunca envié. Al final aprendí que es mejor callarse que descubrir, una vez más, que a nadie le importa escucharme.",
+	"Os vi riendo el otro día. Me alegré por vosotros. Qué extraño, ¿verdad? Sentirse completamente ajeno a la felicidad de las personas que alguna vez fueron tu hogar.",
+	"Siempre era mañana. Mañana hablamos, mañana nos vemos, mañana todo estará mejor. Parece que mi vida entera se quedó esperando ese maldito mañana.",
+	"He decidido quitarme la vida. No quiero que mi muerte se convierta en una historia bonita ni en una lección para nadie. Solo quisiera que alguien hubiera notado cuánto estaba sufriendo antes de que dejara de estar aquí.",
 ]
 
 var nivel: Node3D
@@ -28,6 +28,8 @@ func iniciar(level: Node3D, player_ui: Node, suelo_ouija: Vector3, suelos: Array
 	var capa := CanvasLayer.new()
 	add_child(capa)
 	panel.set_anchors_preset(Control.PRESET_FULL_RECT)
+	panel.offset_left = 90.0
+	panel.offset_right = -90.0
 	panel.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	panel.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	panel.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -109,7 +111,8 @@ func aplicar(nombre: String, quien := "") -> void:
 			_final()
 			_comentar(nombre, quien)
 	elif fase == 1 and objeto.visible:
-		_mostrar(FRAGMENTOS[objeto.get_meta("indice")], 7.0)
+		var nota: String = FRAGMENTOS[objeto.get_meta("indice")]
+		_mostrar(nota, maxf(8.0, nota.length() / 13.0))  # da tiempo a leerla entera
 		objeto.visible = false
 		objeto.collision_layer = 0
 		encontrados += 1
