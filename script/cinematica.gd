@@ -1,7 +1,7 @@
 extends Node3D
 ## Cinemática de entrada del modo online: la rueda, la charla dentro del carro, el carro
 ## que se aleja, y el título. Todo se monta aquí; los diálogos están en guion_cinematica.gd.
-## Voces opcionales: res://voces/<es|en>/cinematica/<jugadores>_<línea>_<hombre|mujer>.ogg
+## Voces: res://voces/es/<personaje>/cine_<id>.mp3 (ver AUDIOS en el guion).
 
 const Personaje = preload("res://script/personaje.gd")
 const Guion = preload("res://script/guion_cinematica.gd")
@@ -399,15 +399,26 @@ func _decir(i: int) -> void:
 	subtitulo.text = texto if quien == 0 else "%s: %s" % [_nombre(quien - 1), texto]
 	var dura := clampf(1.3 + texto.length() * 0.055, 2.2, 5.5)
 	voz.stop()
-	var ruta := "res://voces/%s/cinematica/%d_%02d_%s" % [Voces.idioma(), ocupantes.size(), i + 1, _sexo(maxi(quien - 1, 0))]
-	for ext in [".ogg", ".mp3", ".wav"]:
-		if ResourceLoader.exists(ruta + ext):
-			voz.stream = load(ruta + ext)
+	# La duración sale del audio aunque se juegue en inglés, para que todos vayan a la par.
+	var audio := _audio(l[1], quien)
+	if audio:
+		dura = audio.get_length() + 0.45
+		if Voces.idioma() == "es":
+			voz.stream = audio
 			voz.play()
-			dura = voz.stream.get_length() + 0.45
-			break
 	fin_linea = t + dura
 	_encuadrar()
+
+
+# La frase dicha con la voz del personaje que la dice, si está grabada.
+func _audio(plantilla: String, quien: int) -> AudioStream:
+	if quien == 0 or not Guion.AUDIOS.has(plantilla):
+		return null
+	var id: int = jugadores[quien - 1] if quien - 1 < jugadores.size() else 0
+	var indice: int = red.personaje_de(id) if red and id else 0
+	var nombre: String = Personaje.LISTA[posmod(indice, Personaje.LISTA.size())].nombre
+	var ruta := "res://voces/es/%s/cine_%s.mp3" % [nombre.to_lower().replace("í", "i"), Guion.AUDIOS[plantilla]]
+	return load(ruta) if ResourceLoader.exists(ruta) else null
 
 
 # Plano general desde el tablero, o primer plano de quien habla.

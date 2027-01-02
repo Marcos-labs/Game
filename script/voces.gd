@@ -138,6 +138,11 @@ func _repertorio(personaje: int, evento: String) -> Array:
 	if evento not in SUSTOS:
 		return _audios(personaje, evento)
 	var gritos := _audios(personaje, "grito") + _audios(personaje, evento)
+	# Si el personaje tiene voz propia no se le mezcla la compartida.
+	var propia := "/%s/" % _carpeta(personaje)
+	var suyos := gritos.filter(func(r): return propia in r)
+	if not suyos.is_empty():
+		gritos = suyos
 	return gritos.filter(func(r): return load(r).get_length() <= GRITO_MAXIMO)
 
 

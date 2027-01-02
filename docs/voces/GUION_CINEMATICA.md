@@ -1,14 +1,16 @@
 # Guion de la cinemática (modo online)
 
-Hay una conversación para cada número de jugadores. Para ponerle voz, guarda cada audio en
-`voces/es/cinematica/` (o `voces/en/cinematica/`) con el nombre indicado, terminado en `_hombre` o `_mujer`
-según quién hable (`.ogg`, `.mp3` o `.wav`). Si un audio falta, sale solo el subtítulo.
-Quién es quién: P1 es el anfitrión (el miedoso), P2 conduce, P3 y P4 van atrás. Los nombres `{1}`…`{4}` son los de cada jugador,
-así que en los audios conviene no decirlos. Las líneas entre paréntesis son acciones (risas, silencio).
+Hay una conversación para cada número de jugadores. La voz va por personaje: `voces/es/<personaje>/cine_c01.mp3`
+… `cine_c17.mp3`, y cada frase del guion sabe qué audio le toca (`AUDIOS` en `script/guion_cinematica.gd`).
+Los seis personajes tienen voz de Fish Audio (Mateo: Julián, Bruno: Pablo, Dante: Rodrigo, Lucía: Isabela,
+Alma: Carmen, Nora: Fernanda). Los nombres de jugador no se dicen. Las frases sin audio (casi todo el guion de
+1 jugador y las propias de 2 y 3) salen solo como subtítulo. Para cambiar una voz, reemplaza el mp3.
+
+P1 es el anfitrión (el miedoso), P2 conduce, P3 y P4 van atrás.
 
 ## 1 jugador
 
-| Archivo | Quién | Ánimo | Frase |
+| N.º | Quién | Ánimo | Frase |
 |---|---|---|---|
 | `1_01` | P1 | miedo | ¿Qué coño hago yendo solo a una casa abandonada...? |
 | `1_02` | P1 | normal | "Va a ser divertido", dijeron. "Allá nos vemos", dijeron. |
@@ -25,7 +27,7 @@ así que en los audios conviene no decirlos. Las líneas entre paréntesis son a
 
 ## 2 jugadores
 
-| Archivo | Quién | Ánimo | Frase |
+| N.º | Quién | Ánimo | Frase |
 |---|---|---|---|
 | `2_01` | P1 | miedo | ¿Qué coño vamos a hacer en una casa abandonada? |
 | `2_02` | P2 | burla | Vamos, va a ser divertido. Vamos, maricón/marica, no te vas a arrugar ahora. |
@@ -50,7 +52,7 @@ así que en los audios conviene no decirlos. Las líneas entre paréntesis son a
 
 ## 3 jugadores
 
-| Archivo | Quién | Ánimo | Frase |
+| N.º | Quién | Ánimo | Frase |
 |---|---|---|---|
 | `3_01` | P1 | miedo | ¿Qué coño vamos a hacer en una casa abandonada? |
 | `3_02` | P2 | burla | Vamos, va a ser divertido. Vamos, maricón/marica, no te vas a arrugar ahora. |
@@ -76,7 +78,7 @@ así que en los audios conviene no decirlos. Las líneas entre paréntesis son a
 
 ## 4 jugadores
 
-| Archivo | Quién | Ánimo | Frase |
+| N.º | Quién | Ánimo | Frase |
 |---|---|---|---|
 | `4_01` | P1 | miedo | ¿Qué coño vamos a hacer en una casa abandonada? |
 | `4_02` | P2 | burla | Vamos, va a ser divertido. Vamos, maricón/marica, no te vas a arrugar ahora. |

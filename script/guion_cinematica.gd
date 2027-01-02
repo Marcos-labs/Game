@@ -90,3 +90,27 @@ const GUIONES := {
 		[4, "Ahí no vive nadie desde hace años, {1}.", "normal"],
 	],
 }
+
+# Frase del guion -> audio de voces/es/<personaje>/cine_<id>.mp3. Los nombres de jugador
+# no se dicen en voz alta, solo salen en el subtítulo.
+const AUDIOS := {
+	"¿Qué coño vamos a hacer en una casa abandonada?": "c01",
+	"Vamos, va a ser divertido. Vamos, {m}, no te vas a arrugar ahora.": "c02",
+	"Sí, marica, no hagas el tonto de dejarnos solos.": "c03",
+	"Yo puse la plata pensando que íbamos a comer, no a invocar muertos.": "c04",
+	"Yo puse la plata de la gasolina pensando que íbamos a comer, no a invocar muertos.": "c04",
+	"Primero invocamos y después comemos. Es el orden correcto.": "c05",
+	"¿Y alguien trajo la ouija?": "c06",
+	"No hace falta. Allá hay una. La dejaron los últimos que entraron.": "c07",
+	"¿Cómo que los últimos? ¿Y ellos dónde están?": "c08",
+	"...En su casa, supongo.": "c09",
+	"No, {2}. Nadie sabe. Encontraron el carro afuera, con las puertas abiertas.": "c10",
+	"Bueno, ya. Paren el carro, que me bajo aquí.": "c11",
+	"¿Aquí? ¿En mitad del monte? Dale, bájate, a ver quién te recoge.": "c12",
+	"Relájate. Un par de fotos, jugamos un rato y nos vamos.": "c13",
+	"Y si algo se mueve, {1} va primero.": "c14",
+	"Si algo se mueve, tú vas primero.": "c14",
+	"Miren... allá está. Al final del camino.": "c15",
+	"...¿Vieron eso? En la ventana de arriba.": "c16",
+	"Ahí no vive nadie desde hace años, {1}.": "c17",
+}
