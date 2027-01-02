@@ -11,6 +11,7 @@ const SPAWN := Vector3(-31.0, 1.0, -114.0)
 const MONSTER_DELAY := 8.0  # segundos de calma tras usar la ouija
 const PATROL_POINTS := 16
 const LAMPS := 12
+const LUZ_AMBIENTE := 0.45
 const NIEBLA := 20.0  # más allá todo es negro y ni se dibuja
 const NEGRO := Color(0.006, 0.007, 0.012)
 const STEP_HEIGHT := 0.45
@@ -65,7 +66,8 @@ func _add_night() -> void:
 	env.background_mode = Environment.BG_COLOR
 	env.background_color = NEGRO
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_energy = 0.0  # sin linterna no se ve nada
+	env.ambient_light_color = Color(0.22, 0.27, 0.42)
+	env.ambient_light_energy = LUZ_AMBIENTE  # sin linterna apenas se adivinan las formas
 	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
 	env.fog_enabled = true
 	env.fog_mode = Environment.FOG_MODE_DEPTH

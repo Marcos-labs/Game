@@ -18,9 +18,12 @@ var stuck_timer = 0.0
 var STUCK_TIME = 2.5
 var STUCK_THRESHOLD = 0.1
 var chase_timer = 0.0  
+var _ruido := Marker3D.new()  # donde oyó la última voz
 
 
 func _ready() -> void:
+	_ruido.top_level = true
+	add_child(_ruido)
 	monster.play_idle()
 	last_position = global_position
 	nav.navigation_finished.connect(_on_destination_reached)
@@ -50,7 +53,8 @@ func _on_destination_reached():
 	footstep.stop()
 	await get_tree().create_timer(3.0, false).timeout
 	waiting = false
-	pick_destination(destination_value)
+	if destination != _ruido or nav.is_navigation_finished():  # si oyó algo, va allí primero
+		pick_destination(destination_value)
 
 
 func _process(delta: float) -> void:
@@ -182,6 +186,17 @@ func _cercano_a_un_jugador(evitar) -> int:
 			distancia = d
 			mejor = i
 	return mejor
+
+
+# Oye una voz: si está a su alcance, va a ver. Devuelve si la ha oído.
+func oir(donde: Vector3, alcance: float) -> bool:
+	if chasing or killed or not visible or not can_process() or global_position.distance_to(donde) > alcance:
+		return false
+	_ruido.global_position = donde
+	destination = _ruido
+	stuck_timer = 0.0
+	play_walk_pasos()
+	return true
 
 
 # Tras atrapar a alguien: camina hasta el punto más lejano.

@@ -20,6 +20,10 @@ config/features=PackedStringArray("4.6", "Forward Plus")
 run/low_processor_mode=false
 config/icon="uid://cc8dtccvifrn8"
 
+[audio]
+
+driver/enable_input=true
+
 [display]
 
 window/size/mode=2

@@ -19,6 +19,9 @@ var avatares := {}
 var cuerpos := {}
 var forma := ""  # nombre del jugador cuya forma tiene el monstruo
 var disfraz: Node3D
+var _forma_puesta := ""
+var _antes_monstruo := Vector3.ZERO
+var _paso_monstruo := 0.0
 var reloj := 0.0
 var cuenta := 0.0  # lo que le queda a este jugador si está atrapado
 var sacrificio := 0  # por quién está a punto de dar la vida
@@ -84,6 +87,7 @@ func _process(delta: float) -> void:
 	if terminado or net.me == 0:
 		return
 	_suavizar(delta)
+	_animar_disfraz(delta)
 	_pintar_lista()
 	gestos -= delta
 	if Input.is_action_just_pressed("interact"):
@@ -229,6 +233,9 @@ func _aplicar_estado() -> void:
 
 # Con la forma de un jugador, el monstruo se ve igual que él, nombre incluido.
 func _disfrazar() -> void:
+	if forma == _forma_puesta:
+		return
+	_forma_puesta = forma
 	if disfraz:
 		disfraz.queue_free()
 		disfraz = null
@@ -236,6 +243,16 @@ func _disfrazar() -> void:
 	if forma != "":
 		disfraz = _figura(int(forma), -1.0)
 		enemy.add_child(disfraz)
+
+
+# El disfraz anda, trota o se queda quieto según lo que avance el monstruo.
+func _animar_disfraz(delta: float) -> void:
+	var paso := Vector2(enemy.global_position.x - _antes_monstruo.x, enemy.global_position.z - _antes_monstruo.z).length()
+	_antes_monstruo = enemy.global_position
+	if delta > 0.0 and paso < 1.0:
+		_paso_monstruo = lerpf(_paso_monstruo, paso / delta, 1.0 - exp(-8.0 * delta))
+	if disfraz:
+		disfraz.get_node("modelo").mover(_paso_monstruo, false, false, false, delta)
 
 
 # Un jugador con su personaje; el nodo está a la altura del centro de su cápsula.

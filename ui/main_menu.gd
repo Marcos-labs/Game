@@ -17,7 +17,7 @@ func _ready() -> void:
 	multi.pressed.connect(func(): get_tree().change_scene_to_file("res://ui/lobby.tscn"))
 	_ordenar_botones.call_deferred()
 	# Online y controles táctiles: se crean una vez y sobreviven al cambiar de escena.
-	for path in ["res://online/coop.gd", "res://mobile/touch.gd"]:
+	for path in ["res://online/coop.gd", "res://mobile/touch.gd", "res://script/chat_voz.gd"]:
 		var id: String = path.get_file().get_basename()
 		if not get_tree().root.has_node(id):
 			var node: Node = load(path).new()

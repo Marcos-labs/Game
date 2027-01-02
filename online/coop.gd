@@ -19,6 +19,7 @@ var estado_texto := ""
 var conectando := 0.0
 var en_partida := false
 var casa: Node
+var bailes := {}  # id -> está bailando en la sala
 
 
 func _ready() -> void:
@@ -64,6 +65,7 @@ func salir(motivo := "") -> void:
 	host = 0
 	codigo = ""
 	jugadores = {}
+	bailes = {}
 	primero = {}
 	estado_texto = motivo
 	if _cerrar_casa():
@@ -89,6 +91,12 @@ func elegir(personaje: int) -> void:
 
 func listo(si: bool) -> void:
 	_raw({"t": "set", "ready": si})
+
+
+func bailar(si: bool) -> void:
+	bailes[me] = si
+	_send({"k": "baile", "on": si})
+	cambiado.emit()
 
 
 func todos_listos() -> bool:
@@ -206,14 +214,26 @@ func _handle(m: Dictionary) -> void:
 		"closed":
 			salir(str(m.get("reason", "Sala cerrada")))
 		"msg":
-			if m.d.get("k", "") == "start" and int(m.from) == host:
+			var tipo: String = str(m.d.get("k", ""))
+			var voz := get_tree().root.get_node_or_null("chat_voz")
+			if tipo == "start" and int(m.from) == host:
 				_jugar()
+			elif tipo == "habla":
+				if voz:
+					voz.recibir(int(m.from), m.d)
+			elif tipo == "baile":
+				bailes[int(m.from)] = bool(m.d.get("on", false))
+				cambiado.emit()
 			elif is_instance_valid(casa):
 				casa.mensaje(int(m.from), m.d)
 
 
 func _apuntar(lista: Array) -> void:
+	var antes := jugadores.keys()
 	jugadores = {}
 	for j in lista:
 		jugadores[int(j.id)] = {"name": str(j.name), "char": int(j.get("char", 0)), "ready": bool(j.get("ready", false))}
+	# Quien acaba de entrar no sabe que estoy bailando: se lo repito.
+	if bailes.get(me, false) and jugadores.keys().any(func(id): return not antes.has(id)):
+		_send({"k": "baile", "on": true})
 	cambiado.emit()

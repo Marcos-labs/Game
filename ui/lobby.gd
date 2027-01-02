@@ -22,10 +22,15 @@ var personaje := Label.new()
 var boton_listo: Button
 var boton_empezar: Button
 var boton_copiar: Button
-var bailando := false
+var boton_baile: Button
+var bailando := false  # en la pantalla de entrada, solo tu personaje
 
 
 func _ready() -> void:
+	if not get_tree().root.has_node("chat_voz"):
+		var voz: Node = load("res://script/chat_voz.gd").new()
+		voz.name = "chat_voz"
+		get_tree().root.add_child.call_deferred(voz)
 	get_tree().paused = false
 	Input.set_mouse_mode(Input.MOUSE_MODE_VISIBLE)
 	if get_tree().root.has_node("coop"):
@@ -167,8 +172,9 @@ func _entrada(guardado: String) -> void:
 	var izq := _panel(entrada, PRESET_BOTTOM_LEFT, Vector2(360, 0), Vector2.ZERO)
 	izq.grow_horizontal = Control.GROW_DIRECTION_END
 	izq.grow_vertical = Control.GROW_DIRECTION_BEGIN
-	izq.position = Vector2(60, size.y - 40 - 60)
+	izq.position = Vector2(60, size.y - 40 - 122)
 	_selector(izq)
+	_boton(izq, "Bailar", func(): bailando = not bailando; _animar())
 	var der := _panel(entrada, PRESET_CENTER_RIGHT, Vector2(420, 0), Vector2.ZERO)
 	der.grow_horizontal = Control.GROW_DIRECTION_BEGIN
 	der.offset_left = -460
@@ -224,7 +230,7 @@ func _sala() -> void:
 	_selector(abajo)
 	var fila := _fila(abajo)
 	_boton(fila, "Salir de la sala", func(): red.salir())
-	_boton(fila, "Bailar", func(): bailando = not bailando; _animar())
+	boton_baile = _boton(fila, "Bailar", func(): red.bailar(not red.bailes.get(red.me, false)))
 	boton_listo = _boton(fila, "Estoy listo", func(): red.listo(not red.jugadores[red.me].ready))
 	boton_empezar = _boton(fila, "Empezar partida", func(): red.empezar())
 
@@ -272,11 +278,12 @@ func _pintar() -> void:
 		boton_empezar.visible = red.es_anfitrion()
 		boton_empezar.disabled = not red.todos_listos()
 		boton_empezar.text = "Empezar partida" if red.todos_listos() else "Esperando a que estén listos"
+		boton_baile.text = "Dejar de bailar" if red.bailes.get(red.me, false) else "Bailar"
 		for id in red.jugadores:
 			var j: Dictionary = red.jugadores[id]
 			var rol := "Anfitrión" if id == red.host else ("Listo" if j.ready else "Eligiendo...")
 			var color := Color(1, 0.8, 0.35) if id == red.host else (Color(0.5, 0.95, 0.55) if j.ready else HUESO)
-			puestos.append({"char": j.char, "texto": "%s%s\n%s" % [j.name, " (tú)" if id == red.me else "", rol], "color": color})
+			puestos.append({"id": id, "char": j.char, "texto": "%s%s\n%s" % [j.name, " (tú)" if id == red.me else "", rol], "color": color})
 		while puestos.size() < 4:
 			puestos.append({"char": -1, "texto": "Libre", "color": Color(0.45, 0.4, 0.4)})
 		camara.position = Vector3(0, 1.35, 6.2)
@@ -307,6 +314,7 @@ func _colocar(puestos: Array) -> void:
 				mundo.add_child(f.nodo)
 				if p.char >= 0:
 					f.nodo.add_child(_sombra())
+		f.id = p.get("id", 0)
 		if f.nodo:
 			var letrero: Label3D = f.nodo.get_node_or_null("letrero")
 			if not letrero:
@@ -346,6 +354,10 @@ func _sombra() -> MeshInstance3D:
 
 
 func _animar() -> void:
+	var dentro: bool = red.me != 0
 	for f in figuras:
 		if f.nodo and f.nodo.has_method("poner"):
-			f.nodo.poner("Dance" if bailando else "Idle")
+			var baila: bool = red.bailes.get(f.get("id", 0), false) if dentro else bailando
+			if baila:
+				f.nodo.anim.get_animation("Dance").loop_mode = Animation.LOOP_LINEAR
+			f.nodo.poner("Dance" if baila else "Idle")
