@@ -18,9 +18,12 @@ var stuck_timer = 0.0
 var STUCK_TIME = 2.5
 var STUCK_THRESHOLD = 0.1
 var chase_timer = 0.0  
+var _ruido := Marker3D.new()  # donde oyó la última voz
 
 
 func _ready() -> void:
+	_ruido.top_level = true
+	add_child(_ruido)
 	monster.play_idle()
 	last_position = global_position
 	nav.navigation_finished.connect(_on_destination_reached)
@@ -35,9 +38,9 @@ func _on_footstep():
 		footstep.stop()
 		return
 	if chasing:
-		footstep.wait_time = 1.16 / 2.5  
+		footstep.wait_time = 1.16 / 3.2
 	else:
-		footstep.wait_time = 1.16 / 1.3  
+		footstep.wait_time = 1.16 / 1.6  
 	$scissorman/walk.play()
 
 
@@ -50,12 +53,13 @@ func _on_destination_reached():
 	footstep.stop()
 	await get_tree().create_timer(3.0, false).timeout
 	waiting = false
-	pick_destination(destination_value)
+	if destination != _ruido or nav.is_navigation_finished():  # si oyó algo, va allí primero
+		pick_destination(destination_value)
 
 
 func _process(delta: float) -> void:
 	if !killed:
-		speed = 3.5 if chasing else 4.0  # chase speed alag
+		speed = 5.8 if chasing else 4.0  # algo más que andar (5) al perseguir: hay que correr
 
 		if chasing:
 			if chase_timer < 15.0:  #  15 se badhakar 25 seconds
@@ -81,7 +85,7 @@ func chase_player(chasecast: RayCast3D):
 				monster.play_run()
 				chasing = true
 				destination = player
-				footstep.wait_time = 1.16 / 2.5
+				footstep.wait_time = 1.16 / 3.2
 				if footstep.is_stopped():
 					footstep.start()
 
@@ -98,8 +102,13 @@ func kill_player():
 			monster.play_jumpscare()
 			$jumpscare.play()
 			$scissorman/jumpscarecam.current = true
+			var luz := OmniLight3D.new()
+			luz.position = Vector3(0.15, -0.2, -0.5)
+			luz.light_color = Color(0.85, 0.9, 1.0)
+			luz.light_energy = 0.7
+			$scissorman/jumpscarecam.add_child(luz)
 			player.process_mode = Node.PROCESS_MODE_DISABLED
-			await get_tree().create_timer(4.0, false).timeout
+			await get_tree().create_timer(5.5, false).timeout  # cabe la voz de captura
 			get_tree().change_scene_to_file("res://scenes/death.tscn")
 
 
@@ -140,10 +149,13 @@ func check_stuck(delta):
 func pick_destination(dont_choose = null):
 	if !chasing and !killed:
 		monster.play_walk()
-		footstep.wait_time = 1.16 / 1.3
+		footstep.wait_time = 1.16 / 1.6
 		if footstep.is_stopped():
 			footstep.start()
 		var num = rng.randi_range(0, patrol_destination.size() - 1)
+		# A menudo ronda cerca de alguien: así los encuentros son suyos, no trucos.
+		if rng.randf() < 0.45:
+			num = _cercano_a_un_jugador(dont_choose)
 		destination_value = num
 		destination = patrol_destination[num]
 		if destination != null and dont_choose != null and destination == patrol_destination[dont_choose]:
@@ -151,6 +163,60 @@ func pick_destination(dont_choose = null):
 				destination = patrol_destination[dont_choose + 1]
 			elif dont_choose > 0 and dont_choose <= patrol_destination.size() - 1:
 				destination = patrol_destination[dont_choose - 1]
+
+
+# El punto de patrulla más próximo a un jugador vivo.
+func _cercano_a_un_jugador(evitar) -> int:
+	var presas: Array = [player]
+	var net := get_tree().root.get_node_or_null("coop")
+	if net and net.en_partida and is_instance_valid(net.casa):
+		presas = []
+		for id in net.casa.estado:
+			var n: Node3D = player if id == net.me else net.casa.avatares.get(id)
+			if n and net.casa.estado[id] == "vivo":
+				presas.append(n)
+	if presas.is_empty():
+		return rng.randi_range(0, patrol_destination.size() - 1)
+	var presa: Node3D = presas.pick_random()
+	var mejor := 0
+	var distancia := INF
+	for i in patrol_destination.size():
+		var d := patrol_destination[i].global_position.distance_to(presa.global_position)
+		if d < distancia and i != evitar:
+			distancia = d
+			mejor = i
+	return mejor
+
+
+# Oye una voz: si está a su alcance, va a ver. Devuelve si la ha oído.
+func oir(donde: Vector3, alcance: float) -> bool:
+	if chasing or killed or not visible or not can_process() or global_position.distance_to(donde) > alcance:
+		return false
+	_ruido.global_position = donde
+	destination = _ruido
+	stuck_timer = 0.0
+	play_walk_pasos()
+	return true
+
+
+# Tras atrapar a alguien: camina hasta el punto más lejano.
+func alejarse(de: Vector3) -> void:
+	chasing = false
+	chase_timer = 0.0
+	var lejos := 0
+	for i in patrol_destination.size():
+		if patrol_destination[i].global_position.distance_to(de) > patrol_destination[lejos].global_position.distance_to(de):
+			lejos = i
+	destination_value = lejos
+	destination = patrol_destination[lejos]
+	play_walk_pasos()
+
+
+func play_walk_pasos() -> void:
+	monster.play_walk()
+	footstep.wait_time = 1.16 / 1.6
+	if footstep.is_stopped():
+		footstep.start()
 
 
 func update_target_location():

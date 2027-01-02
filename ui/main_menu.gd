@@ -10,14 +10,28 @@ extends CanvasLayer
 
 
 func _ready() -> void:
-	($house as Button).hide()  # "Start Game" ya lleva a la casa abandonada
+	# El botón que abría la casa (ya lo hace "Start Game") abre el multijugador.
+	var multi := $house as Button
+	multi.text = "Multijugador"
+	multi.pressed.disconnect(start_house)
+	multi.pressed.connect(func(): get_tree().change_scene_to_file("res://ui/lobby.tscn"))
+	_ordenar_botones.call_deferred()
 	# Online y controles táctiles: se crean una vez y sobreviven al cambiar de escena.
-	for path in ["res://online/coop.gd", "res://mobile/touch.gd"]:
+	for path in ["res://online/coop.gd", "res://mobile/touch.gd", "res://script/chat_voz.gd"]:
 		var id: String = path.get_file().get_basename()
 		if not get_tree().root.has_node(id):
 			var node: Node = load(path).new()
 			node.name = id
 			get_tree().root.add_child.call_deferred(node)
+
+
+# Todos los botones en una sola columna.
+func _ordenar_botones() -> void:
+	var y := 245.0
+	for nombre in ["Button", "house", "settings", "control", "credits", "quit"]:
+		var boton: Button = get_node(nombre)
+		boton.position = Vector2(610.0 - boton.size.x * boton.scale.x / 2.0, y)
+		y += 62.0
 
 
 func open_controls():

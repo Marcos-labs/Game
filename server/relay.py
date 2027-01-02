@@ -23,7 +23,7 @@ except ImportError:
 
 from aiohttp import WSMsgType, web
 
-PROTO = 1
+PROTO = 2
 MAX_PLAYERS = 4
 MAX_ROOMS = 200
 MAX_MSG = 16 * 1024
@@ -38,18 +38,24 @@ class Room:
     def __init__(self, code: str):
         self.code = code
         self.players: dict[int, tuple[web.WebSocketResponse, str]] = {}
+        self.info: dict[int, dict] = {}  # id -> chosen character and ready flag
         self.next_id = 1
         self.host = 1
         self.started = False
 
-    def add(self, ws, name: str) -> int:
+    def add(self, ws, name: str, char: int) -> int:
         pid = self.next_id
         self.next_id += 1
+        taken = {n for _, n in self.players.values()}
+        base, number = name, 2
+        while name in taken:
+            name, number = f"{base[:12]} {number}", number + 1
+        self.info[pid] = {"char": char, "ready": False}
         self.players[pid] = (ws, name)
         return pid
 
     def roster(self) -> list:
-        return [{"id": pid, "name": name} for pid, (_, name) in self.players.items()]
+        return [{"id": pid, "name": name, **self.info[pid]} for pid, (_, name) in self.players.items()]
 
     async def send(self, pid: int, data: dict):
         entry = self.players.get(pid)
@@ -78,6 +84,10 @@ def new_code() -> str:
 def clean_name(raw) -> str:
     name = "".join(c for c in str(raw or "") if c.isprintable()).strip()
     return name[:14] or "amigo"
+
+
+def clean_char(raw) -> int:
+    return raw if isinstance(raw, int) and 0 <= raw < 64 else 0
 
 
 async def websocket_handler(request: web.Request):
@@ -128,7 +138,7 @@ async def websocket_handler(request: web.Request):
                         await fail("La sala está llena (4)")
                         continue
                 room = target
-                pid = room.add(ws, clean_name(data.get("name")))
+                pid = room.add(ws, clean_name(data.get("name")), clean_char(data.get("char")))
                 await room.send(pid, {"t": "joined", "code": room.code, "id": pid,
                                       "host": room.host, "players": room.roster()})
                 await room.broadcast({"t": "players", "players": room.roster()}, skip=pid)
@@ -143,13 +153,23 @@ async def websocket_handler(request: web.Request):
                     await room.broadcast(out, skip=pid)
             elif kind == "lock" and pid == room.host:
                 room.started = bool(data.get("on", True))
+                if not room.started:
+                    for info in room.info.values():
+                        info["ready"] = False
+                    await room.broadcast({"t": "players", "players": room.roster()})
+            elif kind == "set" and not room.started:
+                if "char" in data:
+                    room.info[pid]["char"] = clean_char(data["char"])
+                if "ready" in data:
+                    room.info[pid]["ready"] = bool(data["ready"])
+                await room.broadcast({"t": "players", "players": room.roster()})
     finally:
         if room is not None and pid in room.players:
             del room.players[pid]
             if pid == room.host:
                 await room.broadcast({"t": "closed", "reason": "El anfitrión ha salido"})
                 for other, _ in list(room.players.values()):
-                    await other.close()
+                    await other.close(message="El anfitrión ha salido".encode())
                 room.players.clear()
             else:
                 await room.broadcast({"t": "players", "players": room.roster(), "left": pid})

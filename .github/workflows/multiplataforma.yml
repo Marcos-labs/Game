@@ -2,7 +2,7 @@ name: Compilar PC, web y Android
 
 on:
   push:
-    branches: [main, online-web]
+    branches: [main, online-web, online-lobby]
   workflow_dispatch:
 
 permissions:
@@ -15,6 +15,18 @@ jobs:
       GODOT: 4.7-stable
     steps:
       - uses: actions/checkout@v4
+      - name: Voces (bajar y cortar las que falten)
+        continue-on-error: true  # sin ellas el juego sale igual, con subtítulos
+        run: |
+          command -v ffmpeg >/dev/null || { sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg >/dev/null; }
+          estado=0; python3 tools/bajar_voces.py || estado=$?
+          git add voces
+          if ! git diff --cached --quiet; then
+            git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+              commit -qm "Añadir voces generadas [skip ci]"
+            git push origin "HEAD:$GITHUB_REF_NAME" || estado=1
+          fi
+          exit $estado
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -43,6 +55,7 @@ jobs:
           export_filter="all_resources"
           [preset.1.options]
           variant/thread_support=false
+          html/experimental_virtual_keyboard=true
           vram_texture_compression/for_mobile=true
           [preset.2]
           name="Android"
@@ -51,6 +64,7 @@ jobs:
           [preset.2.options]
           architectures/arm64-v8a=true
           permissions/internet=true
+          permissions/record_audio=true
           package/unique_name="com.marcoslabs.aloan"
           CFG
           keytool -genkeypair -keystore $HOME/debug.keystore -storepass android -keypass android \
@@ -70,20 +84,20 @@ jobs:
           mkdir -p build/windows build/web && touch build/.gdignore
           godot --headless --import 2>&1 | tee import.log
           ! grep -q "Error importing" import.log
-          godot --headless --export-release Windows build/windows/A-Loan.exe
+          godot --headless --export-release Windows build/windows/BLASFEMO.exe
           godot --headless --export-release Web build/web/index.html
-          godot --headless --export-debug Android build/A-Loan.apk
-          test -s build/windows/A-Loan.exe && test -s build/web/index.pck && test -s build/A-Loan.apk
+          godot --headless --export-debug Android build/BLASFEMO.apk
+          test -s build/windows/BLASFEMO.exe && test -s build/web/index.pck && test -s build/BLASFEMO.apk
       - name: Publicar release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          (cd build/windows && zip -qr ../A-Loan-Windows.zip .)
-          (cd build/web && zip -qr ../A-Loan-Web.zip .)
-          gh release create "v1.0.${{ github.run_number }}" build/A-Loan.apk build/A-Loan-Windows.zip build/A-Loan-Web.zip \
-            --title "A-Loan v1.0.${{ github.run_number }}" --target "$GITHUB_SHA" --latest \
-            --notes "Android: A-Loan.apk. Windows: A-Loan-Windows.zip (descomprimir y abrir A-Loan.exe)."
+          (cd build/windows && zip -qr ../BLASFEMO-Windows.zip .)
+          (cd build/web && zip -qr ../BLASFEMO-Web.zip .)
+          gh release create "v1.0.${{ github.run_number }}" build/BLASFEMO.apk build/BLASFEMO-Windows.zip build/BLASFEMO-Web.zip \
+            --title "BLASFEMO v1.0.${{ github.run_number }}" --target "$GITHUB_SHA" --latest \
+            --notes "Android: BLASFEMO.apk. Windows: BLASFEMO-Windows.zip (descomprimir y abrir BLASFEMO.exe)."
       - uses: actions/upload-artifact@v4
         with:
-          name: A-Loan
+          name: BLASFEMO
           path: build/

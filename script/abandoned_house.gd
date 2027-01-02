@@ -3,11 +3,17 @@ extends Node3D
 
 const Parts = preload("res://script/house_parts.gd")
 const Objetivos = preload("res://script/objetivos.gd")
+const Apariciones = preload("res://script/apariciones.gd")
+const Voces = preload("res://script/voces.gd")
+const Puertas = preload("res://script/puertas.gd")
 
 const SPAWN := Vector3(-31.0, 1.0, -114.0)
 const MONSTER_DELAY := 8.0  # segundos de calma tras usar la ouija
 const PATROL_POINTS := 16
 const LAMPS := 12
+const LUZ_AMBIENTE := 0.45
+const NIEBLA := 20.0  # más allá todo es negro y ni se dibuja
+const NEGRO := Color(0.006, 0.007, 0.012)
 const STEP_HEIGHT := 0.45
 
 var enemy: CharacterBody3D
@@ -22,8 +28,14 @@ func _ready() -> void:
 	var house: Node3D = load("res://assets/house/abandoned_house.glb").instantiate()
 	add_child(house)
 	Parts.add_collisions(house)
+	_apagar_brillos(house)
 	_add_night()
 	_add_lamps(house)
+	var puertas := Puertas.new()
+	puertas.name = "puertas"
+	puertas.nivel = self
+	add_child(puertas)
+	puertas.montar(house.get_node("Casa/Puerta"))
 	Parts.merge(house)  # después de las colisiones y las lámparas, que usan las piezas sueltas
 	_limit_resolution()
 	_add_fence()
@@ -39,31 +51,33 @@ func _ready() -> void:
 	_add_player()
 	_add_enemy(region.navigation_mesh)
 	_add_objectives(region.navigation_mesh)
+	var sustos := Apariciones.new()
+	sustos.name = "apariciones"
+	sustos.nivel = self
+	add_child(sustos)
+	var voces := Voces.new()
+	voces.name = "voces"
+	voces.nivel = self
+	add_child(voces)
 
 
 func _add_night() -> void:
 	var env := Environment.new()
 	env.background_mode = Environment.BG_COLOR
-	env.background_color = Color(0.015, 0.02, 0.04)
+	env.background_color = NEGRO
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	env.ambient_light_color = Color(0.22, 0.27, 0.42)
-	env.ambient_light_energy = 0.45
+	env.ambient_light_energy = LUZ_AMBIENTE  # sin linterna apenas se adivinan las formas
 	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
 	env.fog_enabled = true
-	env.fog_light_color = Color(0.05, 0.07, 0.11)
-	env.fog_density = 0.018
+	env.fog_mode = Environment.FOG_MODE_DEPTH
+	env.fog_light_color = NEGRO
+	env.fog_depth_begin = 3.0
+	env.fog_depth_end = NIEBLA
+	env.fog_depth_curve = 0.8
 	var world_env := WorldEnvironment.new()
 	world_env.environment = env
 	add_child(world_env)
-	var moon := DirectionalLight3D.new()
-	moon.rotation_degrees = Vector3(-48, 35, 0)
-	moon.light_color = Color(0.55, 0.65, 1.0)
-	moon.light_energy = 0.25
-	moon.shadow_enabled = true
-	# La luna es tenue: con un mapa de sombra basta y no se redibuja la casa cuatro veces.
-	moon.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
-	moon.directional_shadow_max_distance = 35.0
-	add_child(moon)
 
 
 # Las pantallas de móvil muy densas pedirían dibujar el 3D a más de 1080 líneas.
@@ -94,7 +108,19 @@ func _physics_process(delta: float) -> void:
 			player.global_position += Vector3.UP * height + motion * 0.5
 
 
-# Enciende algunas de las lámparas del modelo, repartidas por la casa.
+# Las bombillas y ventanas del modelo brillan solas: a oscuras no debe verse nada.
+func _apagar_brillos(house: Node3D) -> void:
+	var hechos := {}
+	for m in house.find_children("*", "MeshInstance3D", true, false):
+		for i in m.mesh.get_surface_count():
+			var mat: Material = m.get_active_material(i)
+			if mat is BaseMaterial3D and not hechos.has(mat):
+				hechos[mat] = true
+				mat.emission_enabled = false
+				mat.shading_mode = BaseMaterial3D.SHADING_MODE_PER_PIXEL
+
+
+# Las lámparas están siempre apagadas; solo chisporrotean cuando el monstruo anda cerca.
 func _add_lamps(house: Node3D) -> void:
 	var spots: Array[Vector3] = []
 	for group_name in ["Lamparas", "Focos"]:
@@ -106,18 +132,26 @@ func _add_lamps(house: Node3D) -> void:
 		var light := OmniLight3D.new()
 		light.position = spot + Vector3.DOWN * 0.35
 		light.light_color = Color(1.0, 0.72, 0.42)
-		light.light_energy = 1.3
 		light.omni_range = 6.5
 		light.shadow_enabled = false
+		light.visible = false
 		add_child(light)
-		if flicker.size() < 4 and rng.randf() < 0.5:
-			flicker.append(light)
+		flicker.append(light)
 
 
-func _process(_delta: float) -> void:
+var _chispa := 0.0
+
+
+func _process(delta: float) -> void:
+	_chispa -= delta
+	if _chispa > 0.0 or not enemy:
+		return
+	_chispa = 0.07
+	var cerca: bool = enemy.visible and player.global_position.distance_to(enemy.global_position) < 16.0
 	for light in flicker:
-		if rng.randf() < 0.04:
-			light.light_energy = rng.randf_range(0.0, 1.5)
+		light.visible = cerca and light.position.distance_to(enemy.global_position) < 9.0 and rng.randf() < 0.35
+		if light.visible:
+			light.light_energy = rng.randf_range(0.3, 1.4)
 
 
 # Paredes invisibles alrededor del terreno para no caer fuera del mapa.
@@ -161,8 +195,16 @@ func _add_player() -> void:
 	shape.shape.radius = 0.3
 	player.floor_snap_length = 0.4
 	add_child(player)
+	var propio := Node.new()
+	propio.set_script(load("res://script/cuerpo_propio.gd"))
+	player.add_child(propio)
+	(player.get_node("fp_camera") as Camera3D).far = NIEBLA + 1.0
 	# El rayo de interacción también mira la capa 2 (objetos de historia).
-	(player.get_node("fp_camera/RayCast3D") as RayCast3D).collision_mask |= 2
+	var rayo := player.get_node("fp_camera/RayCast3D") as RayCast3D
+	rayo.collision_mask |= 2
+	# Nacía 43 cm por delante de los ojos: de cerca no detectaba ni puertas ni objetos.
+	rayo.position = Vector3.ZERO
+	rayo.add_exception(player)
 
 
 func _add_enemy(nm: NavigationMesh) -> void:

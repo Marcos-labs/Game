@@ -1,10 +1,9 @@
 [gd_scene format=3 uid="uid://cpkoq6xecpnos"]
 
 [ext_resource type="Script" uid="uid://cd6omba0hlblg" path="res://ui/main_menu.gd" id="1_0dkrt"]
-[ext_resource type="Texture2D" uid="uid://bqshse0r1260c" path="res://assets/textures/editor_screenshot_2026-05-13T213322.png" id="1_t7e0r"]
+[ext_resource type="Texture2D" path="res://assets/textures/portada.jpg" id="1_t7e0r"]
 [ext_resource type="FontFile" uid="uid://dl1omj85cucef" path="res://assets/fonts/The Night Creatures.ttf" id="3_8uxxo"]
 [ext_resource type="PackedScene" uid="uid://bnpm8k4rdvxbu" path="res://ui/controls.tscn" id="3_wk0pr"]
-[ext_resource type="Texture2D" uid="uid://cc8dtccvifrn8" path="res://assets/textures/game_title.png" id="4_rmr83"]
 [ext_resource type="AudioStream" uid="uid://kldyr5i4dhfl" path="res://sounds/the_mountain-horror-375975 (1).mp3" id="6_ei257"]
 [ext_resource type="PackedScene" uid="uid://cmg7nb3miq7d8" path="res://ui/settings.tscn" id="6_p8ri8"]
 [ext_resource type="PackedScene" uid="uid://5xhn4r6hx6i6" path="res://ui/credits.tscn" id="8_ubpvv"]
@@ -23,7 +22,6 @@
 script = ExtResource("1_0dkrt")
 
 [node name="Sprite2D" type="Sprite2D" parent="." unique_id=1686942166]
-scale = Vector2(0.886886, 1)
 texture = ExtResource("1_t7e0r")
 centered = false
 
@@ -94,10 +92,18 @@ theme_override_font_sizes/font_size = 40
 theme_override_styles/normal = SubResource("StyleBoxEmpty_arv2f")
 text = "Casa Abandonada"
 
-[node name="Sprite2D2" type="Sprite2D" parent="." unique_id=439718299]
-position = Vector2(626.5, 0)
-scale = Vector2(1.2066666, 1)
-texture = ExtResource("4_rmr83")
+[node name="titulo" type="Label" parent="."]
+offset_left = 0.0
+offset_top = 40.0
+offset_right = 1152.0
+offset_bottom = 210.0
+theme_override_colors/font_color = Color(0.72, 0.05, 0.05, 1)
+theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
+theme_override_constants/outline_size = 14
+theme_override_fonts/font = ExtResource("3_8uxxo")
+theme_override_font_sizes/font_size = 130
+text = "BLASFEMO"
+horizontal_alignment = 1
 
 [node name="AudioStreamPlayer2D" type="AudioStreamPlayer2D" parent="." unique_id=1348978241]
 stream = ExtResource("6_ei257")

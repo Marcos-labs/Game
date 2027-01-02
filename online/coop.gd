@@ -1,116 +1,186 @@
-extends CanvasLayer
-const CasaOnline = preload("res://online/casa_online.gd")
-## Cooperativo online por WebSocket (relay: server/relay.py).
-## El anfitrión mueve al monstruo; los demás reciben su posición.
+extends Node
+## Cooperativo online por WebSocket (relay: server/relay.py). Solo red y estado de la sala;
+## las pantallas están en ui/lobby.gd. El anfitrión decide lo que pasa en la partida.
 
+const CasaOnline = preload("res://online/casa_online.gd")
+const Personaje = preload("res://script/personaje.gd")
 const SERVER := "wss://pointy-earthen-museum.ngrok-free.dev/ws"
+const PROTOCOLO := 2
+
+signal cambiado
+
 var ws: WebSocketPeer
-var first := {}
+var primero := {}
 var me := 0
 var host := 0
-var mates := {}
-var nombres := {}  # id -> nombre del jugador
+var codigo := ""
+var jugadores := {}  # id -> {"name", "char", "ready"}
+var estado_texto := ""
+var conectando := 0.0
+var en_partida := false
 var casa: Node
-var apodo := LineEdit.new()
-var world: Node
-var tick := 0.0
-var panel := VBoxContainer.new()
-var url := LineEdit.new()
-var code := LineEdit.new()
-var info := Label.new()
-var toggle := Button.new()
+var bailes := {}  # id -> está bailando en la sala
+
 
 func _ready() -> void:
-	layer = 80
 	process_mode = PROCESS_MODE_ALWAYS
-	toggle.text = "ONLINE"
-	toggle.position = Vector2(20, 20)
-	toggle.pressed.connect(func(): panel.visible = not panel.visible)
-	add_child(toggle)
-	panel.position = Vector2(20, 70)
-	panel.custom_minimum_size.x = 420
-	panel.visible = false
-	add_child(panel)
-	url.text = SERVER
-	code.placeholder_text = "Código de sala"
-	apodo.placeholder_text = "Tu nombre"
-	apodo.max_length = 14
-	for c in [url, apodo, code, info]:
-		panel.add_child(c)
-	_button("Crear sala", func(): _open({"t": "create"}))
-	_button("Unirse", func(): _open({"t": "join", "code": code.text.to_upper().strip_edges()}))
-	_button("Empezar (anfitrión)", _start.bind("casa"))
 
-func _button(text: String, action: Callable) -> void:
-	var b := Button.new()
-	b.text = text
-	b.pressed.connect(action)
-	panel.add_child(b)
 
-func _open(msg: Dictionary) -> void:
-	_leave("Conectando...")
-	var mio := apodo.text.strip_edges()
-	msg.merge({"v": 1, "name": mio if mio != "" else "jugador"})
-	first = msg
+func direccion() -> String:
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--server="):
+			return a.trim_prefix("--server=")
+	if OS.has_feature("web"):  # la web se conecta al mismo sitio desde el que se cargó
+		return str(JavaScriptBridge.eval("(location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/ws'", true))
+	return SERVER
+
+
+func crear(nombre: String, personaje: int) -> void:
+	_abrir({"t": "create"}, nombre, personaje)
+
+
+func unirse(sala: String, nombre: String, personaje: int) -> void:
+	_abrir({"t": "join", "code": sala.to_upper().strip_edges()}, nombre, personaje)
+
+
+func _abrir(msg: Dictionary, nombre: String, personaje: int) -> void:
+	salir()
+	msg.merge({"v": PROTOCOLO, "name": nombre.strip_edges(), "char": personaje})
+	primero = msg
 	ws = WebSocketPeer.new()
 	if not OS.has_feature("web"):
 		ws.handshake_headers = PackedStringArray(["ngrok-skip-browser-warning: 1"])
-	if ws.connect_to_url(url.text) != OK:
-		_leave("Dirección no válida")
+	conectando = 12.0
+	estado_texto = "Conectando..."
+	if ws.connect_to_url(direccion()) != OK:
+		salir("No se puede conectar con el servidor")
+	cambiado.emit()
 
-func _leave(why: String) -> void:
+
+func salir(motivo := "") -> void:
 	if ws:
 		ws.close()
 	ws = null
 	me = 0
-	info.text = why
+	host = 0
+	codigo = ""
+	jugadores = {}
+	bailes = {}
+	primero = {}
+	estado_texto = motivo
+	if _cerrar_casa():
+		_ir_a_la_sala()
+	cambiado.emit()
+
+
+func es_anfitrion() -> bool:
+	return me != 0 and me == host
+
+
+func personaje_de(id: int) -> int:
+	return int(jugadores.get(id, {}).get("char", 0))
+
+
+func nombre_de(id: int) -> String:
+	return str(jugadores.get(id, {}).get("name", "jugador"))
+
+
+func elegir(personaje: int) -> void:
+	_raw({"t": "set", "char": personaje})
+
+
+func listo(si: bool) -> void:
+	_raw({"t": "set", "ready": si})
+
+
+func bailar(si: bool) -> void:
+	bailes[me] = si
+	_send({"k": "baile", "on": si})
+	cambiado.emit()
+
+
+func todos_listos() -> bool:
+	for id in jugadores:
+		if id != host and not jugadores[id].ready:
+			return false
+	return true
+
+
+func empezar() -> void:
+	if es_anfitrion() and todos_listos():
+		_raw({"t": "lock", "on": true})
+		_send({"k": "start"})
+		_jugar()
+
+
+# Fin de la partida: se vuelve a la sala sin perder la conexión.
+func terminar_partida() -> void:
+	if not _cerrar_casa():
+		return
+	if es_anfitrion():
+		_raw({"t": "lock", "on": false})
+	_ir_a_la_sala()
+	cambiado.emit()
+
+
+func _jugar() -> void:
+	en_partida = true
+	get_tree().change_scene_to_file("res://scenes/cinematica.tscn")
+
+
+func _cerrar_casa() -> bool:
+	var habia := en_partida
+	en_partida = false
 	if is_instance_valid(casa):
-		var cortada: bool = not casa.terminado
+		casa.terminado = true
 		casa.queue_free()
-		casa = null
-		if cortada:
-			Input.set_mouse_mode(Input.MOUSE_MODE_VISIBLE)
-			get_tree().change_scene_to_file("res://ui/main_menu.tscn")
+	casa = null
+	return habia
+
+
+func _ir_a_la_sala() -> void:
+	get_tree().paused = false
+	Input.set_mouse_mode(Input.MOUSE_MODE_VISIBLE)
+	get_tree().change_scene_to_file("res://ui/lobby.tscn")
+
 
 func _raw(d: Dictionary) -> void:
 	if ws and ws.get_ready_state() == WebSocketPeer.STATE_OPEN:
 		ws.send_text(JSON.stringify(d))
 
+
 func _send(d: Dictionary, to := 0) -> void:
 	_raw({"t": "msg", "to": to, "d": d})
 
-func _start(nivel: String) -> void:
-	if me != 0 and me == host:
-		_raw({"t": "lock", "on": true})
-		_send({"k": "start", "l": nivel})
-		_play(nivel)
-
-func _play(nivel: String) -> void:
-	panel.visible = false
-	var escena := "abandoned_house" if nivel == "casa" else "world"
-	get_tree().change_scene_to_file("res://scenes/%s.tscn" % escena)
 
 func _process(delta: float) -> void:
-	var scene := get_tree().current_scene
-	toggle.visible = scene != null and scene.name == "main_menu"
-	if not toggle.visible:
-		panel.visible = false
 	if not ws:
 		return
 	ws.poll()
-	if ws.get_ready_state() == WebSocketPeer.STATE_CLOSED:
-		_leave("Sin conexión")
-		return
-	if ws.get_ready_state() != WebSocketPeer.STATE_OPEN:
-		return
-	if not first.is_empty():
-		_raw(first)
-		first = {}
+	var abierto := ws.get_ready_state()
+	if abierto == WebSocketPeer.STATE_OPEN and not primero.is_empty():
+		_raw(primero)
+		primero = {}
+	# Se leen antes de mirar si se cerró: el último mensaje dice por qué.
 	while ws and ws.get_available_packet_count() > 0:
 		var d = JSON.parse_string(ws.get_packet().get_string_from_utf8())
 		if d is Dictionary:
 			_handle(d)
-	if me == 0 or scene == null:
+	if not ws:
+		return
+	if abierto == WebSocketPeer.STATE_CLOSED:
+		var motivo := ws.get_close_reason()
+		salir(motivo if motivo != "" else "Se perdió la conexión con el servidor")
+		return
+	if me == 0:
+		conectando -= delta
+		if conectando <= 0.0:
+			salir("El servidor no responde")
+			return
+	if not en_partida:
+		return
+	var scene := get_tree().current_scene
+	if scene == null:
 		return
 	if scene.name == "casa":
 		get_tree().paused = false  # online no se puede pausar a los demás
@@ -118,163 +188,56 @@ func _process(delta: float) -> void:
 			casa = CasaOnline.new()
 			add_child(casa)
 			casa.iniciar(self, scene)
-		return
-	if is_instance_valid(casa):  # la partida en la casa ha terminado
-		casa.terminado = true
-		_leave("Partida terminada")
-		return
-	if scene.name != "world":
-		if world and scene.name == "ending":
-			_send({"k": "end"})
-		if scene.name != "":
-			world = null
-			mates = {}
-		return
-	get_tree().paused = false  # online no se puede pausar a los demás
-	if world != scene:
-		world = scene
-		mates = {}
-		var p: Node3D = world.get_node("player")
-		p.set_meta("spawn", p.global_position)
-		var cast := world.get_node("enemy").get_node("killcast/killcast") as RayCast3D
-		cast.collision_mask = 0  # las capturas las decide este script
-		if me != host:
-			world.get_node("enemy").set_physics_process(false)
-			world.get_node("enemy").set_process(false)
-			_send({"k": "hello"}, host)
-	var player: Node3D = world.get_node("player")
-	if Input.is_action_just_pressed("interact"):
-		var ray := player.find_children("*", "RayCast3D", true, false)[0] as RayCast3D
-		var hit := ray.get_collider() as Node
-		if hit:
-			_send({"k": "use", "p": str(world.get_path_to(hit))})
-	tick += delta
-	if tick < 0.07:
-		return
-	tick = 0.0
-	var enemy: Node3D = world.get_node("enemy")
-	_send({"k": "pos", "p": _pack(player)})
-	if me == host:
-		_send({"k": "enemy", "p": _pack(enemy), "v": enemy.visible, "a": enemy.monster.anim.current_animation})
-		_hunt(enemy, player)
-	elif enemy.visible:
-		_send({"k": "wake"}, host)
+	elif is_instance_valid(casa) and scene.name == "main_menu":
+		salir()  # "Menú principal" desde la pausa
 
-func _hunt(enemy: Node3D, player: Node3D) -> void:
-	if not enemy.visible:
-		return
-	for id in [me] + mates.keys():
-		var target: Node3D = player if id == me else mates[id]
-		var dist := enemy.global_position.distance_to(target.global_position)
-		var q := PhysicsRayQueryParameters3D.create(enemy.global_position + Vector3.UP, target.global_position, 0xFFFFFFFF, [enemy.get_rid()])
-		var seen := enemy.get_world_3d().direct_space_state.intersect_ray(q)
-		var clear: bool = seen.is_empty() or seen.collider == player
-		if dist < 1.8 and clear:
-			enemy.chasing = false
-			enemy.pick_destination()
-			if id == me:
-				_caught()
-			else:
-				_send({"k": "caught"}, id)
-		elif id != me and dist < 10.0 and clear and not enemy.chasing:
-			enemy.chasing = true
-			enemy.destination = target
-			enemy.monster.play_run()
-
-func _caught() -> void:
-	var player: Node3D = world.get_node("player")
-	world.get_node("enemy/jumpscare").play()
-	player.global_position = player.get_meta("spawn", player.global_position)
 
 func _pack(n: Node3D) -> Array:
 	return [n.global_position.x, n.global_position.y, n.global_position.z, n.global_rotation.y]
 
-func _place(n: Node3D, a: Array) -> void:
-	n.global_position = Vector3(a[0], a[1], a[2])
-	n.global_rotation.y = a[3]
 
 func _handle(m: Dictionary) -> void:
 	match m.get("t", ""):
 		"joined":
 			me = int(m.id)
 			host = int(m.host)
+			codigo = m.code
+			estado_texto = ""
 			_apuntar(m.players)
-			info.text = "Sala %s · %d jugador(es)" % [m.code, m.players.size()]
 		"players":
 			_apuntar(m.players)
-			info.text = info.text.get_slice(" · ", 0) + " · %d jugador(es)" % m.players.size()
-			var left := int(m.get("left", 0))
-			if is_instance_valid(casa) and left != 0:
-				casa.fuera(left)
-			if mates.has(left):
-				mates[left].queue_free()
-				mates.erase(left)
-		"error", "closed":
-			_leave(str(m.get("reason", "Error")))
+			var fuera := int(m.get("left", 0))
+			if fuera != 0 and is_instance_valid(casa):
+				casa.fuera(fuera)
+		"error":
+			salir(str(m.get("reason", "Error")))
+		"closed":
+			salir(str(m.get("reason", "Sala cerrada")))
 		"msg":
-			_message(int(m.from), m.d)
+			var tipo: String = str(m.d.get("k", ""))
+			var voz := get_tree().root.get_node_or_null("chat_voz")
+			if tipo == "start" and int(m.from) == host:
+				_jugar()
+			elif tipo == "habla":
+				if voz:
+					voz.recibir(int(m.from), m.d)
+			elif tipo == "saltar":
+				var escena := get_tree().current_scene
+				if escena and escena.has_method("voto_saltar"):
+					escena.voto_saltar(int(m.from))
+			elif tipo == "baile":
+				bailes[int(m.from)] = bool(m.d.get("on", false))
+				cambiado.emit()
+			elif is_instance_valid(casa):
+				casa.mensaje(int(m.from), m.d)
 
-func _message(from: int, d: Dictionary) -> void:
-	if d.k == "start":
-		_play(d.get("l", "world"))
-		return
-	if is_instance_valid(casa):
-		casa.mensaje(from, d)
-		return
-	if not is_instance_valid(world):
-		return
-	match d.k:
-		"pos":
-			if not mates.has(from):
-				var mate := MeshInstance3D.new()
-				mate.mesh = CapsuleMesh.new()
-				world.add_child(mate)
-				mates[from] = mate
-			_place(mates[from], d.p)
-		"enemy":
-			var enemy: Node3D = world.get_node("enemy")
-			_place(enemy, d.p)
-			enemy.visible = d.v
-			if d.a != "" and enemy.monster.anim.current_animation != d.a:
-				enemy.monster.anim.play(d.a, 0.2)
-		"wake":
-			var enemy: Node3D = world.get_node("enemy")
-			enemy.visible = true
-			enemy.process_mode = PROCESS_MODE_INHERIT
-		"caught":
-			_caught()
-		"hello":
-			var key: Node3D = world.get_node("code_paper")
-			_send({"k": "setup", "code": world.get_node("player/player_ui").safe_password, "p": _pack(key)}, from)
-		"setup":
-			world.get_node("player/player_ui").safe_password = d.code
-			var paper: Node3D = world.get_node("code_paper")
-			paper.get_node("code_text").mesh.text = d.code
-			_place(paper, d.p)
-		"use":
-			_use(world.get_node_or_null(d.p))
-		"end":
-			get_tree().change_scene_to_file("res://scenes/ending.tscn")
-
-func _use(hit: Node) -> void:
-	if hit == null:
-		return
-	match str(hit.name):
-		"door", "drawer":
-			var n := hit.get_parent().get_parent()
-			if hit.name == "door":
-				n = n.get_parent()
-			n.toggle_door()
-		"light_switch":
-			hit.get_parent().toggle_light()
-		"door_bell":
-			hit.get_parent().ring_bell()
-		"money":
-			hit.get_parent().interact()
-		"key":
-			hit.pickup_key()
 
 func _apuntar(lista: Array) -> void:
-	nombres = {}
+	var antes := jugadores.keys()
+	jugadores = {}
 	for j in lista:
-		nombres[int(j.id)] = str(j.name)
+		jugadores[int(j.id)] = {"name": str(j.name), "char": int(j.get("char", 0)), "ready": bool(j.get("ready", false))}
+	# Quien acaba de entrar no sabe que estoy bailando: se lo repito.
+	if bailes.get(me, false) and jugadores.keys().any(func(id): return not antes.has(id)):
+		_send({"k": "baile", "on": true})
+	cambiado.emit()
