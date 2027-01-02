@@ -380,7 +380,7 @@ func _escucha_monstruo(red: Node, id: int, alto: float) -> void:
 func _pintar(sala: bool) -> void:
 	var escena := get_tree().current_scene
 	var juego := _en_juego()
-	var ver: bool = juego or (sala and escena != null and escena.name == "lobby")
+	var ver: bool = juego or (sala and escena != null and escena.name in ["lobby", "cinematica"])
 	_boton.visible = ver
 	_barra.visible = ver and activo
 	_aviso.visible = ver and activo

@@ -125,7 +125,7 @@ func terminar_partida() -> void:
 
 func _jugar() -> void:
 	en_partida = true
-	get_tree().change_scene_to_file("res://scenes/abandoned_house.tscn")
+	get_tree().change_scene_to_file("res://scenes/cinematica.tscn")
 
 
 func _cerrar_casa() -> bool:
@@ -221,6 +221,10 @@ func _handle(m: Dictionary) -> void:
 			elif tipo == "habla":
 				if voz:
 					voz.recibir(int(m.from), m.d)
+			elif tipo == "saltar":
+				var escena := get_tree().current_scene
+				if escena and escena.has_method("voto_saltar"):
+					escena.voto_saltar(int(m.from))
 			elif tipo == "baile":
 				bailes[int(m.from)] = bool(m.d.get("on", false))
 				cambiado.emit()
